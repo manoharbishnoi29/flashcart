@@ -1,0 +1,28 @@
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FlashCart Seller</title><link rel="stylesheet" href="../shared/style.css"></head><body><main>
+<section id="dash"><h2>Seller Dashboard</h2><div class="grid" id="stats"></div></section>
+<section id="prod"><h2>Products</h2><div class="card"><input id="pn" placeholder="Product name"><input id="pp" type="number" placeholder="Price"><input id="pd" type="number" placeholder="Discounted price"><input id="ps" type="number" placeholder="Stock"><button id="add">Add product</button></div><div class="wrap"><table id="pt"></table></div></section>
+<section id="ord"><h2>Orders</h2><div id="ob"></div></section>
+<section id="sub"><h2>Subscription</h2><div class="card" id="sb"></div></section>
+<section id="reg"><h2>Registration & Compliance</h2><div class="card">
+<input placeholder="Owner name"><input placeholder="Mobile"><input placeholder="Shop name & address">
+<input placeholder="GSTIN (jahan lagu ho)"><input placeholder="FSSAI licence no. (khana/dairy/bakery ke liye zaroori)"><input placeholder="Drug licence no. (sirf medical store)">
+<input placeholder="Shop licence / Udyam no."><label>Documents upload (Firebase Storage)</label><input type="file" multiple>
+<label><input type="checkbox" style="width:auto"> Main Terms aur Privacy Policy accept karta/karti hoon, aur sahi product info (MRP, expiry, origin) dene ki zimmedari leta/leti hoon.</label>
+<button id="rg">Submit for approval</button><p class="warn">Bank details sirf payment gateway (jaise Razorpay Route) ke through lo; apne database mein bank secret store mat karo.</p></div></section>
+</main><script type="module">
+import {DB,$,toast,nav,head,inr} from '../shared/app.js';
+head('🏪 Seller Panel');nav([['dash','📊 Home'],['prod','📦 Products'],['ord','🧾 Orders'],['sub','💳 Plan'],['reg','📝 KYC']]);
+const S='s1',me=DB.shops[0];
+let ords=[{id:'FC1',items:'Aata ×1',st:'New'},{id:'FC2',items:'Doodh ×2',st:'New'}];
+$('#stats').innerHTML=[['Total orders',128],['Aaj ke orders',9],['Monthly sales',inr(48200)],['Pending',2],['Completed',117],['Plan',me.plan]].map(([a,b])=>`<div class="card stat">${a}<b>${b}</b></div>`).join('');
+function dp(){$('#pt').innerHTML='<tr><th>Name<th>Price<th>Stock<th></tr>'+DB.products.filter(p=>p.shop==S).map(p=>`<tr><td>${p.name}<td>${inr(p.disc)}<td>${p.stock}<td><button class="alt" data-t="${p.id}">${p.on?'Disable':'Enable'}</button> <button class="no" data-d="${p.id}">Del</button></tr>`).join('')}
+$('#add').onclick=()=>{const n=$('#pn').value,p=+$('#pp').value,d=+$('#pd').value||p,s=+$('#ps').value;if(!n||!p||d>p)return toast('Sahi details daalo (discount price ≤ price)');DB.products.push({id:'p'+Date.now(),shop:S,name:n,price:p,disc:d,stock:s,on:true});dp()};
+$('#pt').onclick=e=>{const d=e.target.dataset;if(d.t){const p=DB.products.find(x=>x.id==d.t);p.on=!p.on}if(d.d)DB.products.splice(DB.products.findIndex(x=>x.id==d.d),1);dp()};
+function dorders(){$('#ob').innerHTML=ords.map(o=>`<div class="card row"><b>${o.id}</b>${o.items}<i>${o.st}</i>${o.st=='New'?`<button data-a="${o.id}">Accept</button><button class="no" data-r="${o.id}">Reject</button>`:''}${o.st=='Accepted'?`<button data-y="${o.id}">Ready for pickup</button>`:''}</div>`).join('')}
+$('#ob').onclick=e=>{const d=e.target.dataset,o=ords.find(x=>x.id==(d.a||d.r||d.y));if(!o)return;
+ if(d.a)o.st='Accepted';if(d.y)o.st='Ready';if(d.r){const r=prompt('Reject karne ka karan?');if(!r)return;o.st='Rejected: '+r}dorders()};
+$('#sb').innerHTML=`Plan: <b>${me.plan}</b> • Expiry: ${me.expiry} <span class="tag GREEN">Active</span><br><br>${DB.plans.map(p=>`<button class="alt" data-pl="${p.n}">${p.n} ${inr(p.p)}/month</button>`).join(' ')}<p class="warn">Payment gateway abhi connected nahi. Backend: Razorpay order + webhook verify.</p>`;
+$('#sb').onclick=e=>e.target.dataset.pl&&toast('Demo: '+e.target.dataset.pl+' (payment backend baaki)');
+$('#rg').onclick=()=>toast('Demo: application admin ko jayegi (Firestore "applications")');
+dp();dorders();
+</script></body></html>
