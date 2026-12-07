@@ -1,0 +1,18 @@
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FlashCart Delivery</title><link rel="stylesheet" href="../shared/style.css"></head><body><main>
+<section id="dash"><h2>Delivery Dashboard</h2><div class="grid" id="st"></div><h2>Orders</h2><div id="jobs"></div></section>
+<section id="earn"><h2>Earnings</h2><div class="card" id="eb"></div></section>
+<section id="reg"><h2>Registration</h2><div class="card"><input placeholder="Naam"><input placeholder="Mobile"><input placeholder="Address"><input placeholder="Vehicle no. / Driving licence"><label>ID proof + photo</label><input type="file" multiple><label><input type="checkbox" style="width:auto"> Terms & Privacy accept</label><button onclick="alert('Demo: admin approval baaki')">Submit</button></div>
+<button class="alt" onclick="alert('Demo: complaint form')">Complaint report karo</button></section>
+</main><script type="module">
+import {$,toast,nav,head,inr} from '../shared/app.js';
+head('🛵 Delivery Partner');nav([['dash','🏠 Home'],['earn','💰 Earnings'],['reg','📝 Profile']]);
+let jobs=[{id:'FC11',shop:'Sharma Kirana',to:'Flat 1, Daryaganj',pay:35,st:'Available',otp:'4821'}],done=0,today=0;
+function d(){$('#st').innerHTML=[['Available',jobs.filter(j=>j.st=='Available').length],['Active',jobs.filter(j=>['Accepted','Picked'].includes(j.st)).length],['Completed',done],['Aaj ki kamai',inr(today)]].map(([a,b])=>`<div class="card stat">${a}<b>${b}</b></div>`).join('');
+$('#eb').innerHTML=`Aaj: ${inr(today)}<br>Is mahine: ${inr(today+4200)}`;
+$('#jobs').innerHTML=jobs.filter(j=>j.st!='Done').map(j=>`<div class="card"><b>${j.id}</b> ${j.shop} → ${j.to}<br>Payout ${inr(j.pay)} • ${j.st}<br>
+${j.st=='Available'?`<button data-a="${j.id}">Accept</button>`:''}${j.st=='Accepted'?`<a class="btn" target="_blank" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.shop)}">Navigate to shop</a> <button data-p="${j.id}">Pickup confirm</button>`:''}${j.st=='Picked'?`<a class="btn" target="_blank" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.to)}">Navigate to customer</a> <button data-o="${j.id}">Deliver (OTP)</button>`:''}</div>`).join('')||'Koi order nahi.'}
+$('#jobs').onclick=e=>{const k=e.target.dataset,j=jobs.find(x=>x.id==(k.a||k.p||k.o));if(!j)return;
+ if(k.a)j.st='Accepted';if(k.p)j.st='Picked';
+ if(k.o){if(prompt('Customer ka 4-digit OTP (demo: 4821)')!=j.otp)return toast('OTP galat hai');j.st='Done';done++;today+=j.pay} // REAL: OTP server par verify hoga
+ d()};d();
+</script></body></html>
