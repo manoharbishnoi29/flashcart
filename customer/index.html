@@ -1,45 +1,47 @@
 <!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FlashCart</title><link rel="stylesheet" href="../shared/style.css"></head><body hidden><main>
 <section id="home">
- <div class="card"><label>📍 Delivery PIN code</label><div class="row"><input id="pin" maxlength="6" inputmode="numeric" placeholder="110001" style="flex:1"><button id="chk">Check</button></div><div id="msg"></div></div>
- <div class="wrap"><div class="row" id="cats" style="flex-wrap:nowrap"></div></div>
- <input id="q" placeholder="🔍 Shop search karo">
- <h2>Nearby shops</h2><div id="shops" class="grid"></div>
+ <div class="hero"><h2>Delivery in minutes ⚡</h2><p>Apne mohalle ki dukaanon se, ghar tak.</p>
+  <div class="row"><input id="pin" maxlength="6" inputmode="numeric" placeholder="📍 Apna PIN code" style="flex:1"><button id="chk">Check</button></div><div id="msg"></div></div>
+ <div class="cats" id="cats"></div>
+ <h3>Nearby shops</h3><div id="shops" class="shops"></div>
  <div id="shopView"></div>
 </section>
 <section id="cart"><h2>🛒 Cart</h2><div id="cartBox" class="card"></div></section>
-<section id="orders"><h2>📦 Orders</h2><div id="ordBox"></div></section>
-</main>
+<section id="orders"><h2>📦 Orders</h2><div id="ordBox" class="shops"></div></section>
+</main><div id="fb" class="fbar" hidden></div>
 <script type="module">
 import {guard,addLogout} from '../shared/auth.js';
 import {DB,$,toast,nav,head,inr,areaOf,tag} from '../shared/app.js';
-await guard('customer');head('⚡ FlashCart');addLogout();nav([['home','🏠 Home'],['cart','🛒 Cart'],['orders','📦 Orders']]);
-let area=null,shop=null,cart={};
-$('#cats').innerHTML=DB.cats.map(c=>`<button class="alt" style="white-space:nowrap">${c}</button>`).join('');
-$('#chk').onclick=()=>{const a=areaOf($('#pin').value),m=$('#msg');area=null;
- if(!a||a.status=='RED')m.innerHTML=tag('RED')+' FlashCart abhi is area mein available nahi hai.';
- else if(a.status=='YELLOW')m.innerHTML=tag('YELLOW')+' Is area mein delivery abhi temporarily band hai.';
- else{area=a;m.innerHTML=`${tag('GREEN')} Delivery available • ${inr(a.fee)} delivery • min order ${inr(a.min)} • ~${a.eta} min`}
- drawShops()};
-function drawShops(){const q=$('#q').value.toLowerCase();
- $('#shops').innerHTML=area?DB.shops.filter(s=>s.status=='approved'&&s.pins.includes(area.pin)&&s.name.toLowerCase().includes(q)).map(s=>`<div class="card"><b>${s.name}</b><br>${s.cat} • ⭐${s.rating}<br>${s.open?'🟢 Open':'🔴 Closed'} • ~${area.eta} min<br><button data-s="${s.id}">Dekho</button></div>`).join(''):'<p>Pehle PIN code check karo.</p>'}
-$('#q').oninput=drawShops;drawShops();
-$('#shops').onclick=e=>{const id=e.target.dataset.s;if(!id)return;
- if(shop&&shop!=id&&Object.keys(cart).length&&!confirm('Cart mein dusri shop ka saman hai. Cart khali karein?'))return;
- if(shop!=id)cart={};shop=id;drawCart();
- $('#shopView').innerHTML='<h2>Products</h2><div class="grid">'+DB.products.filter(p=>p.shop==id&&p.on).map(p=>`<div class="card"><b>${p.name}</b><br><s>${inr(p.price)}</s> ${inr(p.disc)}<br>${p.stock>0?'In stock':'Out of stock'}<br><button data-a="${p.id}" ${p.stock?'':'disabled'}>Add</button></div>`).join('')+'</div>'};
-$('#shopView').onclick=e=>{const id=e.target.dataset.a;if(!id)return;cart[id]=(cart[id]||0)+1;toast('Cart mein add hua');drawCart()};
-function drawCart(){const items=Object.entries(cart).map(([id,q])=>({p:DB.products.find(x=>x.id==id),q}));
- if(!items.length||!area){$('#cartBox').innerHTML='Cart khali hai.';return}
- const sub=items.reduce((s,i)=>s+i.p.disc*i.q,0),fee=area.fee;
- $('#cartBox').innerHTML=items.map(i=>`<div class="row">${i.p.name} × ${i.q}<span><button class="alt" data-m="${i.p.id}">−</button> <button class="alt" data-p="${i.p.id}">+</button></span><b>${inr(i.p.disc*i.q)}</b></div>`).join('')+
- `<hr><div class="row">Subtotal<b>${inr(sub)}</b></div><div class="row">Delivery<b>${inr(fee)}</b></div><div class="row">Payable<b>${inr(sub+fee)}</b></div>
- <label>Address</label><textarea id="addr">Flat 1, Demo Street, ${area.name}, ${area.pin}</textarea>
+await guard('customer');head('⚡ FlashCart');addLogout();const go=nav([['home','🏠 Home'],['cart','🛒 Cart'],['orders','📦 Orders']]);
+const EM={'Grocery':'🛒','Fruits & Vegetables':'🥦','Dairy':'🥛','Medical':'💊','Electronics':'🔌','Mobile Accessories':'🎧','Clothing':'👕','Footwear':'👟','Stationery':'✏️','Beauty':'💄','Home Essentials':'🧴','Bakery':'🍞','Other':'🏬'},PE={p1:'🌾',p2:'🥛',p3:'🍞'};
+let area=null,shop=null,cart={},cat='';
+const items=()=>Object.entries(cart).map(([id,q])=>({p:DB.products.find(x=>x.id==id),q}));
+function draw(){
+ $('#cats').innerHTML=DB.cats.slice(0,12).map(c=>`<div class="cat ${cat==c?'on':''}" data-c="${c}"><i>${EM[c]}</i>${c.split(' ')[0]}</div>`).join('');
+ const sh=area?DB.shops.filter(s=>s.status=='approved'&&s.pins.includes(area.pin)&&(!cat||s.cat.toLowerCase().includes(cat.split(' ')[0].toLowerCase()))):[];
+ $('#shops').innerHTML=area?(sh.map(s=>`<div class="card sc" data-s="${s.id}"><div class="lg">${EM[DB.cats.find(c=>s.cat.toLowerCase().includes(c.split(' ')[0].toLowerCase()))||'Other']}</div><div style="flex:1"><b>${s.name}</b><br><small>⭐${s.rating} • ${s.cat} • ${s.open?'🟢 Open':'🔴 Closed'}</small></div><b>${area.eta} min</b></div>`).join('')||'<p class="card">Is category mein abhi koi shop nahi.</p>'):'<p class="card">Pehle apna PIN code check karo.</p>';
+ $('#shopView').innerHTML=shop?`<h3>${DB.shops.find(s=>s.id==shop).name}</h3><div class="pg">`+DB.products.filter(p=>p.shop==shop&&p.on).map(p=>{const q=cart[p.id]||0;return `<div class="pc"><div class="pi">${PE[p.id]||'📦'}</div><b>${p.name}</b><div class="pr"><span><b>${inr(p.disc)}</b> <s>${inr(p.price)}</s></span>${q?`<span class="st"><button data-m="${p.id}">−</button>${q}<button data-p="${p.id}">+</button></span>`:`<button class="add" data-p="${p.id}" ${p.stock?'':'disabled'}>ADD</button>`}</div></div>`}).join('')+'</div>':'';
+ const it=items(),sub=it.reduce((s,i)=>s+i.p.disc*i.q,0),n=it.reduce((s,i)=>s+i.q,0);
+ $('#fb').hidden=!n;$('#fb').innerHTML=`<span>${n} item • ${inr(sub)}</span><b>Cart dekho ›</b>`;
+ $('#cartBox').innerHTML=!n||!area?'Cart khali hai.':it.map(i=>`<div class="row" style="margin-bottom:8px"><span>${i.p.name}</span><span class="st"><button data-m="${i.p.id}">−</button>${i.q}<button data-p="${i.p.id}">+</button></span><b>${inr(i.p.disc*i.q)}</b></div>`).join('')+
+ `<hr style="border:0;border-top:1px solid var(--bd);margin:10px 0"><div class="row">Subtotal<b>${inr(sub)}</b></div><div class="row">Delivery charge<b>${inr(area.fee)}</b></div><div class="row"><b>Total</b><b style="font-size:18px">${inr(sub+area.fee)}</b></div>
+ <label>Delivery address</label><textarea id="addr">Flat 1, Demo Street, ${area.name}, ${area.pin}</textarea>
  <label>Payment</label><select id="pay"><option>UPI</option><option>Online</option><option>Cash on Delivery (agar admin ne enable kiya)</option></select>
- <button id="place" ${sub<area.min?'disabled':''}>${sub<area.min?'Min order '+inr(area.min):'Place order'}</button>`}
-$('#cartBox').onclick=e=>{const d=e.target.dataset;if(d.p)cart[d.p]++;if(d.m&&--cart[d.m]<=0)delete cart[d.m];
- if(e.target.id=='place'){ // REAL: await call('placeOrder')({shopId,items,pin,address,payMethod}) -> server par area/price/stock check
-  DB.orders.push({id:'FC'+(1000+DB.orders.length),status:'Placed (demo)'});cart={};toast('Demo order placed, backend abhi connected nahi')}
- drawCart();drawOrd()};
-function drawOrd(){$('#ordBox').innerHTML=DB.orders.map(o=>`<div class="card row"><b>${o.id}</b>${o.status}<button class="alt">Cancel</button><button class="alt">Support</button></div>`).join('')||'Abhi koi order nahi.'}
-drawCart();drawOrd();
+ <button id="place" style="width:100%;margin-top:8px;padding:14px" ${sub<area.min?'disabled':''}>${sub<area.min?'Minimum order '+inr(area.min):'Order place karo'}</button>`;
+ $('#ordBox').innerHTML=DB.orders.map(o=>`<div class="card row"><b>${o.id}</b><span>${o.status}</span><button class="alt">Support</button></div>`).join('')||'Abhi koi order nahi.';
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-c],[data-s],[data-p],[data-m],#chk,#place');if(!t)return;const d=t.dataset;
+ if(t.id=='chk'){const a=areaOf($('#pin').value),m=$('#msg');area=null;
+  if(!a||a.status=='RED')m.innerHTML='<span class="chip">❌ Is area mein abhi delivery nahi hai</span>';
+  else if(a.status=='YELLOW')m.innerHTML='<span class="chip">⏸ Delivery abhi temporarily band hai</span>';
+  else{area=a;m.innerHTML=`<span class="chip">⚡ ${a.eta} min • Delivery ${inr(a.fee)} • Min order ${inr(a.min)}</span>`}}
+ if(d.c!==undefined)cat=cat==d.c?'':d.c;
+ if(d.s){if(shop&&shop!=d.s&&Object.keys(cart).length&&!confirm('Cart mein dusri shop ka saman hai. Cart khali karein?'))return;if(shop!=d.s)cart={};shop=d.s}
+ if(d.p){const p=DB.products.find(x=>x.id==d.p);if((cart[d.p]||0)<p.stock)cart[d.p]=(cart[d.p]||0)+1;else toast('Itna stock nahi hai')}
+ if(d.m&&--cart[d.m]<=0)delete cart[d.m];
+ if(t.id=='place'){ // REAL: await call('placeOrder')({shopId,items,pin,address,payMethod}); server area/price/stock check karega
+  DB.orders.push({id:'FC'+(1000+DB.orders.length),status:'Placed (demo)'});cart={};toast('Demo order placed. Backend abhi connected nahi');go('orders')}
+ draw()});
+$('#fb').onclick=()=>go('cart');
+draw();
 </script></body></html>
