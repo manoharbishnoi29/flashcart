@@ -1,19 +1,25 @@
 <!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FlashCart Delivery</title><link rel="stylesheet" href="../shared/style.css"></head><body hidden><main>
-<section id="dash"><h2>Delivery Dashboard</h2><div class="grid" id="st"></div><h2>Orders</h2><div id="jobs"></div></section>
-<section id="earn"><h2>Earnings</h2><div class="card" id="eb"></div></section>
-<section id="reg"><h2>Registration</h2><div class="card"><input placeholder="Naam"><input placeholder="Mobile"><input placeholder="Address"><input placeholder="Vehicle no. / Driving licence"><label>ID proof + photo</label><input type="file" multiple><label><input type="checkbox" style="width:auto"> Terms & Privacy accept</label><button onclick="alert('Demo: admin approval baaki')">Submit</button></div>
-<button class="alt" onclick="alert('Demo: complaint form')">Complaint report karo</button></section>
+<section id="dash"><h2>Delivery Dashboard</h2><div class="grid" id="st"></div><h3>Mere active orders</h3><div id="mine" class="shops"></div><h3>Available orders</h3><div id="jobs" class="shops"></div></section>
+<section id="earn"><h2>Earnings</h2><div class="card" id="eb"></div><div id="hist" class="shops"></div></section>
 </main><script type="module">
 import {guard,addLogout} from '../shared/auth.js';
 import {$,toast,nav,head,inr} from '../shared/app.js';
-await guard('delivery');head('🛵 Delivery Partner');addLogout();nav([['dash','🏠 Home'],['earn','💰 Earnings'],['reg','📝 Profile']]);
-let jobs=[{id:'FC11',shop:'Sharma Kirana',to:'Flat 1, Daryaganj',pay:35,st:'Available',otp:'4821'}],done=0,today=0;
-function d(){$('#st').innerHTML=[['Available',jobs.filter(j=>j.st=='Available').length],['Active',jobs.filter(j=>['Accepted','Picked'].includes(j.st)).length],['Completed',done],['Aaj ki kamai',inr(today)]].map(([a,b])=>`<div class="card stat">${a}<b>${b}</b></div>`).join('');
-$('#eb').innerHTML=`Aaj: ${inr(today)}<br>Is mahine: ${inr(today+4200)}`;
-$('#jobs').innerHTML=jobs.filter(j=>j.st!='Done').map(j=>`<div class="card"><b>${j.id}</b> ${j.shop} → ${j.to}<br>Payout ${inr(j.pay)} • ${j.st}<br>
-${j.st=='Available'?`<button data-a="${j.id}">Accept</button>`:''}${j.st=='Accepted'?`<a class="btn" target="_blank" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.shop)}">Navigate to shop</a> <button data-p="${j.id}">Pickup confirm</button>`:''}${j.st=='Picked'?`<a class="btn" target="_blank" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.to)}">Navigate to customer</a> <button data-o="${j.id}">Deliver (OTP)</button>`:''}</div>`).join('')||'Koi order nahi.'}
-$('#jobs').onclick=e=>{const k=e.target.dataset,j=jobs.find(x=>x.id==(k.a||k.p||k.o));if(!j)return;
- if(k.a)j.st='Accepted';if(k.p)j.st='Picked';
- if(k.o){if(prompt('Customer ka 4-digit OTP (demo: 4821)')!=j.otp)return toast('OTP galat hai');j.st='Done';done++;today+=j.pay} // REAL: OTP server par verify hoga
- d()};d();
+import {esc,when,where,watch,act} from '../shared/data.js';
+const u=await guard('delivery');head('🛵 Delivery Partner');addLogout();nav([['dash','🏠 Home'],['earn','💰 Earnings']]);
+let avail=[],mine=[];const maps=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
+function draw(){
+ const act_=mine.filter(o=>['ASSIGNED','PICKED'].includes(o.status)),done=mine.filter(o=>o.status=='DELIVERED'),now=new Date();
+ const td=done.filter(o=>o.updatedAt&&o.updatedAt.toDate().toDateString()==now.toDateString()).reduce((s,o)=>s+(o.partnerPay||0),0),mo=done.filter(o=>o.updatedAt&&o.updatedAt.toDate().getMonth()==now.getMonth()).reduce((s,o)=>s+(o.partnerPay||0),0);
+ $('#st').innerHTML=[['Available',avail.filter(o=>!o.deliveryId).length],['Active',act_.length],['Completed',done.length],['Aaj ki kamai',inr(td)]].map(([a,b])=>`<div class="card stat">${a}<b>${b}</b></div>`).join('');
+ $('#eb').innerHTML=`Aaj: <b>${inr(td)}</b><br>Is mahine: <b>${inr(mo)}</b>`;
+ $('#hist').innerHTML=done.sort((a,b)=>when(b)-when(a)).map(o=>`<div class="card row">#${esc(o.id.slice(0,6))}<b>${inr(o.partnerPay||0)}</b></div>`).join('');
+ $('#jobs').innerHTML=avail.filter(o=>!o.deliveryId).map(o=>`<div class="card"><b>#${esc(o.id.slice(0,6))}</b> • PIN ${esc(o.pin)}<br><small>${o.lines.length} item • Order ${inr(o.total)}</small><br><button data-a="${esc(o.id)}" style="margin-top:8px">Accept karo</button></div>`).join('')||'Abhi koi order nahi.';
+ $('#mine').innerHTML=act_.map(o=>`<div class="card"><b>#${esc(o.id.slice(0,6))}</b> • ${esc(o.status)}<br><small>${esc(o.shopName)}${o.status=='ASSIGNED'?' • '+esc(o.shopAddress):''}</small><br>${o.status=='ASSIGNED'?`<a class="btn alt" target="_blank" rel="noopener" href="${maps(o.shopAddress||o.shopName)}">Shop ka route</a> <button data-p="${esc(o.id)}">Saman le liya</button>`:`<small>${esc(o.address)}</small><br><a class="btn alt" target="_blank" rel="noopener" href="${maps(o.address)}">Customer ka route</a> <button data-o="${esc(o.id)}">Deliver (OTP)</button>`}</div>`).join('')||'Koi active order nahi.';
+}
+watch('orders',[where('status','==','READY')],r=>{avail=r;draw()});
+watch('orders',[where('deliveryId','==',u.uid)],r=>{mine=r;draw()});
+document.addEventListener('click',async e=>{const d=e.target.dataset;try{
+ if(d.a)await act(d.a,'accept');if(d.p)await act(d.p,'pickup');
+ if(d.o){const otp=prompt('Customer se 6-digit OTP lo');if(!otp)return;await act(d.o,'deliver',{otp});toast('Deliver ho gaya ✅')}
+ }catch(err){toast(err.message||'Error')}});
 </script></body></html>
