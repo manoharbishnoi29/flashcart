@@ -14,3 +14,11 @@
 - FSSAI licence (khana/dairy/bakery), Drug licence (medicine; prescription wali dawai bina valid prescription ke nahi), GST jahan lagu ho.
 - Payments: RBI-authorised gateway (Razorpay/Cashfree/PayU); card/UPI PIN kabhi store mat karo; server par signature verify.
 - Terms, Privacy, Refund pages aur GST invoice. Marketplace TCS/TDS rules CA se check karo.
+
+## Firebase se connect (pehli baar)
+1. `shared/firebase.js` mein config paste karo. Authentication mein Email/Password ON.
+2. Firestore database banao (region asia-south1). `firebase deploy --only firestore:rules,functions`
+3. Apna account banao, `node backend/make-admin.js email` se admin bano, logout/login.
+4. Admin > Areas mein PIN add karo (GREEN). Admin > Plans mein "Cash on Delivery chalu" tick karke Settings save karo.
+5. Seller signup > admin Requests mein Approve > seller dobara login > "Shop" tab mein shop register > admin Shops mein Approve (PIN + plan).
+6. Seller products daale > customer us PIN se order kare. Online payment abhi nahi, sirf COD.
