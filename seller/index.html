@@ -1,29 +1,51 @@
 <!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FlashCart Seller</title><link rel="stylesheet" href="../shared/style.css"></head><body hidden><main>
-<section id="dash"><h2>Seller Dashboard</h2><div class="grid" id="stats"></div></section>
-<section id="prod"><h2>Products</h2><div class="card"><input id="pn" placeholder="Product name"><input id="pp" type="number" placeholder="Price"><input id="pd" type="number" placeholder="Discounted price"><input id="ps" type="number" placeholder="Stock"><button id="add">Add product</button></div><div class="wrap"><table id="pt"></table></div></section>
-<section id="ord"><h2>Orders</h2><div id="ob"></div></section>
+<section id="dash"><h2>Seller Dashboard</h2><div id="status" class="card"></div><div class="grid" id="stats"></div></section>
+<section id="prod"><h2>Products</h2><div class="card"><input id="pn" placeholder="Product name"><input id="pp" type="number" min="0" placeholder="MRP / Price ₹"><input id="pd" type="number" min="0" placeholder="Selling price ₹"><input id="ps" type="number" min="0" placeholder="Stock"><button id="add">Add product</button></div><div class="wrap"><table id="pt"></table></div></section>
+<section id="ord"><h2>Orders</h2><div id="ob" class="shops"></div></section>
 <section id="sub"><h2>Subscription</h2><div class="card" id="sb"></div></section>
-<section id="reg"><h2>Registration & Compliance</h2><div class="card">
-<input placeholder="Owner name"><input placeholder="Mobile"><input placeholder="Shop name & address">
-<input placeholder="GSTIN (jahan lagu ho)"><input placeholder="FSSAI licence no. (khana/dairy/bakery ke liye zaroori)"><input placeholder="Drug licence no. (sirf medical store)">
-<input placeholder="Shop licence / Udyam no."><label>Documents upload (Firebase Storage)</label><input type="file" multiple>
-<label><input type="checkbox" style="width:auto"> Main Terms aur Privacy Policy accept karta/karti hoon, aur sahi product info (MRP, expiry, origin) dene ki zimmedari leta/leti hoon.</label>
-<button id="rg">Submit for approval</button><p class="warn">Bank details sirf payment gateway (jaise Razorpay Route) ke through lo; apne database mein bank secret store mat karo.</p></div></section>
+<section id="reg"><h2>Shop registration</h2><div class="card">
+<input id="sn" placeholder="Shop ka naam"><select id="sc"></select><textarea id="sa" placeholder="Shop ka poora address"></textarea><input id="sp" placeholder="Shop ka mobile number">
+<input id="sf" placeholder="FSSAI licence no. (khana, dairy, bakery, fruits-sabzi ke liye zaroori)"><input id="sg" placeholder="GSTIN (jahan lagu ho)"><input id="sd" placeholder="Drug licence no. (medical store ke liye zaroori)">
+<label><input id="sok" type="checkbox" style="width:auto;margin-right:6px">Main sahi jaankari (MRP, expiry, licence) dene ki zimmedari leta/leti hoon.</label>
+<button id="rg" style="margin-top:8px">Save / approval ke liye bhejo</button><p class="warn">Admin approve karega tab shop customers ko dikhegi. Bank details yahan mat daalo; payout payment gateway se hoga.</p></div></section>
 </main><script type="module">
 import {guard,addLogout} from '../shared/auth.js';
 import {DB,$,toast,nav,head,inr} from '../shared/app.js';
-await guard('seller');head('🏪 Seller Panel');addLogout();nav([['dash','📊 Home'],['prod','📦 Products'],['ord','🧾 Orders'],['sub','💳 Plan'],['reg','📝 KYC']]);
-const S='s1',me=DB.shops[0];
-let ords=[{id:'FC1',items:'Aata ×1',st:'New'},{id:'FC2',items:'Doodh ×2',st:'New'}];
-$('#stats').innerHTML=[['Total orders',128],['Aaj ke orders',9],['Monthly sales',inr(48200)],['Pending',2],['Completed',117],['Plan',me.plan]].map(([a,b])=>`<div class="card stat">${a}<b>${b}</b></div>`).join('');
-function dp(){$('#pt').innerHTML='<tr><th>Name<th>Price<th>Stock<th></tr>'+DB.products.filter(p=>p.shop==S).map(p=>`<tr><td>${p.name}<td>${inr(p.disc)}<td>${p.stock}<td><button class="alt" data-t="${p.id}">${p.on?'Disable':'Enable'}</button> <button class="no" data-d="${p.id}">Del</button></tr>`).join('')}
-$('#add').onclick=()=>{const n=$('#pn').value,p=+$('#pp').value,d=+$('#pd').value||p,s=+$('#ps').value;if(!n||!p||d>p)return toast('Sahi details daalo (discount price ≤ price)');DB.products.push({id:'p'+Date.now(),shop:S,name:n,price:p,disc:d,stock:s,on:true});dp()};
-$('#pt').onclick=e=>{const d=e.target.dataset;if(d.t){const p=DB.products.find(x=>x.id==d.t);p.on=!p.on}if(d.d)DB.products.splice(DB.products.findIndex(x=>x.id==d.d),1);dp()};
-function dorders(){$('#ob').innerHTML=ords.map(o=>`<div class="card row"><b>${o.id}</b>${o.items}<i>${o.st}</i>${o.st=='New'?`<button data-a="${o.id}">Accept</button><button class="no" data-r="${o.id}">Reject</button>`:''}${o.st=='Accepted'?`<button data-y="${o.id}">Ready for pickup</button>`:''}</div>`).join('')}
-$('#ob').onclick=e=>{const d=e.target.dataset,o=ords.find(x=>x.id==(d.a||d.r||d.y));if(!o)return;
- if(d.a)o.st='Accepted';if(d.y)o.st='Ready';if(d.r){const r=prompt('Reject karne ka karan?');if(!r)return;o.st='Rejected: '+r}dorders()};
-$('#sb').innerHTML=`Plan: <b>${me.plan}</b> • Expiry: ${me.expiry} <span class="tag GREEN">Active</span><br><br>${DB.plans.map(p=>`<button class="alt" data-pl="${p.n}">${p.n} ${inr(p.p)}/month</button>`).join(' ')}<p class="warn">Payment gateway abhi connected nahi. Backend: Razorpay order + webhook verify.</p>`;
-$('#sb').onclick=e=>e.target.dataset.pl&&toast('Demo: '+e.target.dataset.pl+' (payment backend baaki)');
-$('#rg').onclick=()=>toast('Demo: application admin ko jayegi (Firestore "applications")');
-dp();dorders();
+import {db,list,esc,when,where,watch,doc,getDoc,setDoc,addDoc,updateDoc,deleteDoc,collection,serverTimestamp,act} from '../shared/data.js';
+const u=await guard('seller');head('🏪 Seller Panel');addLogout();const go=nav([['dash','📊 Home'],['prod','📦 Products'],['ord','🧾 Orders'],['sub','💳 Plan'],['reg','📝 Shop']]);
+const sref=doc(db,'shops',u.uid),FOOD=['Grocery','Fruits & Vegetables','Dairy','Bakery'];
+let shop=null,prods=[],ords=[];
+$('#sc').innerHTML=DB.cats.map(c=>`<option>${esc(c)}</option>`).join('');
+async function loadShop(){const s=await getDoc(sref);shop=s.exists()?s.data():null;if(shop){for(const[k,v]of[['sn',shop.name],['sc',shop.cat],['sa',shop.address],['sp',shop.phone],['sf',shop.fssai],['sg',shop.gstin],['sd',shop.drugLicense]])$('#'+k).value=v||''}else go('reg');draw()}
+function draw(){
+ const exp=shop?.subExpiry?.toDate?.();
+ $('#status').innerHTML=!shop?'Pehle "Shop" tab mein shop register karo.':`<b>${esc(shop.name)}</b> • ${shop.status=='approved'?'<span class="tag GREEN">Approved</span>':'<span class="tag YELLOW">'+esc(shop.status)+'</span>'}<br>${shop.status=='approved'?`<button id="tg" style="margin-top:8px">${shop.open?'🟢 Open (band karo)':'🔴 Closed (kholo)'}</button>`:'<small>Admin approval baaki hai.</small>'}`;
+ const now=new Date(),ok=o=>o.status=='DELIVERED',mo=ords.filter(o=>ok(o)&&o.createdAt&&o.createdAt.toDate().getMonth()==now.getMonth()).reduce((s,o)=>s+o.subtotal,0);
+ $('#stats').innerHTML=[['Total orders',ords.length],['Aaj ke orders',ords.filter(o=>o.createdAt&&o.createdAt.toDate().toDateString()==now.toDateString()).length],['Monthly sales',inr(mo)],['Pending',ords.filter(o=>o.status=='PLACED').length],['Completed',ords.filter(ok).length]].map(([a,b])=>`<div class="card stat">${a}<b>${b}</b></div>`).join('');
+ $('#sb').innerHTML=shop?`Plan: <b>${esc(shop.plan||'-')}</b><br>Expiry: ${exp?exp.toLocaleDateString():'-'} ${exp&&exp>now?'<span class="tag GREEN">Active</span>':'<span class="tag RED">Inactive</span>'}<p class="warn">Subscription abhi FlashCart admin se activate/renew hota hai. Online payment baad mein jodenge.</p>`:'Pehle shop register karo.';
+ $('#pt').innerHTML='<tr><th>Name<th>Price<th>Stock<th></tr>'+prods.map(p=>`<tr><td>${esc(p.name)}<td>${inr(p.discPrice)} <small><s>${inr(p.price)}</s></small><td><input type="number" min="0" value="${p.stock}" data-st="${esc(p.id)}" style="width:70px;margin:0"><td><button class="alt" data-t="${esc(p.id)}">${p.enabled?'Disable':'Enable'}</button> <button class="no" data-d="${esc(p.id)}">Del</button></tr>`).join('');
+ $('#ob').innerHTML=ords.sort((a,b)=>when(b)-when(a)).map(o=>`<div class="card"><div class="row"><b>#${esc(o.id.slice(0,6))}</b><span>${esc(o.status)}</span><b>${inr(o.subtotal)}</b></div><small>${o.lines.map(l=>esc(l.name)+' ×'+l.qty).join(', ')}</small><div class="row" style="margin-top:8px">${o.status=='PLACED'?`<button data-a="${esc(o.id)}">Accept</button><button class="no" data-r="${esc(o.id)}">Reject</button>`:''}${o.status=='ACCEPTED'?`<button data-y="${esc(o.id)}">Ready for pickup</button>`:''}${o.deliveryId?'<small>🛵 Delivery boy assign hai</small>':''}</div></div>`).join('')||'Abhi koi order nahi.';
+}
+watch('products',[where('shopId','==',u.uid)],r=>{prods=r;draw()});
+watch('orders',[where('shopId','==',u.uid)],r=>{ords=r;draw()});
+document.addEventListener('click',async e=>{const t=e.target,d=t.dataset;try{
+ if(t.id=='tg'){await updateDoc(sref,{open:!shop.open});shop.open=!shop.open}
+ if(d.a)await act(d.a,'accept');if(d.y)await act(d.y,'ready');
+ if(d.r){const r=prompt('Reject karne ka karan?');if(!r)return;await act(d.r,'reject',{reason:r})}
+ if(d.t){const p=prods.find(x=>x.id==d.t);await updateDoc(doc(db,'products',d.t),{enabled:!p.enabled})}
+ if(d.d&&confirm('Product delete karein?'))await deleteDoc(doc(db,'products',d.d));
+ if(t.id=='add'){if(!shop)return toast('Pehle shop register karo');const n=$('#pn').value.trim(),p=+$('#pp').value,s=+$('#pd').value||p,k=+$('#ps').value;
+  if(!n||!(p>0)||s>p||!(k>=0))return toast('Sahi details daalo (selling price ≤ MRP)');
+  await addDoc(collection(db,'products'),{shopId:u.uid,name:n,price:p,discPrice:s,stock:k,enabled:true});['pn','pp','pd','ps'].forEach(i=>$('#'+i).value='')}
+ if(t.id=='rg'){const v=i=>$('#'+i).value.trim(),c=v('sc');
+  if(!v('sn')||v('sa').length<10||!/^\d{10}$/.test(v('sp')))return toast('Naam, poora address aur 10-digit mobile daalo');
+  if(FOOD.includes(c)&&!v('sf'))return toast('Is category ke liye FSSAI licence zaroori hai');
+  if(c=='Medical'&&!v('sd'))return toast('Medical store ke liye Drug licence zaroori hai');
+  if(!$('#sok').checked)return toast('Zimmedari wala box tick karo');
+  const f={name:v('sn'),cat:c,address:v('sa'),phone:v('sp'),fssai:v('sf'),gstin:v('sg'),drugLicense:v('sd')};
+  if(shop)await updateDoc(sref,f);else await setDoc(sref,{...f,ownerId:u.uid,status:'pending',open:false,servicePins:[],plan:'',createdAt:serverTimestamp()});
+  toast('Save ho gaya. Admin approval ka intezar karo');await loadShop();go('dash')}
+ }catch(err){toast(err.message||'Error');console.error(err)}draw()});
+document.addEventListener('change',async e=>{const id=e.target.dataset.st;if(id){try{await updateDoc(doc(db,'products',id),{stock:Math.max(0,+e.target.value||0)});toast('Stock update hua')}catch(x){toast(x.message)}}});
+await loadShop();
 </script></body></html>
