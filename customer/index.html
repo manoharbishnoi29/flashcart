@@ -11,36 +11,48 @@
 </main><div id="fb" class="fbar" hidden></div>
 <script type="module">
 import {guard,addLogout} from '../shared/auth.js';
-import {DB,$,toast,nav,head,inr,areaOf,tag} from '../shared/app.js';
-await guard('customer');head('⚡ FlashCart');addLogout();const go=nav([['home','🏠 Home'],['cart','🛒 Cart'],['orders','📦 Orders']]);
-const EM={'Grocery':'🛒','Fruits & Vegetables':'🥦','Dairy':'🥛','Medical':'💊','Electronics':'🔌','Mobile Accessories':'🎧','Clothing':'👕','Footwear':'👟','Stationery':'✏️','Beauty':'💄','Home Essentials':'🧴','Bakery':'🍞','Other':'🏬'},PE={p1:'🌾',p2:'🥛',p3:'🍞'};
-let area=null,shop=null,cart={},cat='';
-const items=()=>Object.entries(cart).map(([id,q])=>({p:DB.products.find(x=>x.id==id),q}));
+import {DB,$,toast,nav,head,inr} from '../shared/app.js';
+import {db,call,list,esc,when,where,watch,doc,getDoc} from '../shared/data.js';
+const u=await guard('customer');head('⚡ FlashCart');addLogout();const go=nav([['home','🏠 Home'],['cart','🛒 Cart'],['orders','📦 Orders']]);
+const EM={'Grocery':'🛒','Fruits & Vegetables':'🥦','Dairy':'🥛','Medical':'💊','Electronics':'🔌','Mobile Accessories':'🎧','Clothing':'👕','Footwear':'👟','Stationery':'✏️','Beauty':'💄','Home Essentials':'🧴','Bakery':'🍞','Other':'🏬'};
+const ST={PLACED:'⏳ Shop ke jawab ka intezar',ACCEPTED:'👨‍🍳 Shop tayyar kar rahi hai',READY:'📦 Pickup ke liye ready',ASSIGNED:'🛵 Delivery boy mil gaya',PICKED:'🚚 Raste mein hai',DELIVERED:'✅ Deliver ho gaya',REJECTED:'❌ Shop ne reject kiya',CANCELLED:'🚫 Cancel'};
+let area=null,shop=null,cart={},cat='',shops=[],prods=[],ords=[],cfg={};
+try{cfg=(await getDoc(doc(db,'settings','global'))).data()||{}}catch(e){}
+watch('orders',[where('customerId','==',u.uid)],r=>{ords=r.sort((a,b)=>when(b)-when(a));draw()});
+const items=()=>Object.entries(cart).map(([id,q])=>({p:prods.find(x=>x.id==id),q})).filter(i=>i.p);
 function draw(){
- $('#cats').innerHTML=DB.cats.slice(0,12).map(c=>`<div class="cat ${cat==c?'on':''}" data-c="${c}"><i>${EM[c]}</i>${c.split(' ')[0]}</div>`).join('');
- const sh=area?DB.shops.filter(s=>s.status=='approved'&&s.pins.includes(area.pin)&&(!cat||s.cat.toLowerCase().includes(cat.split(' ')[0].toLowerCase()))):[];
- $('#shops').innerHTML=area?(sh.map(s=>`<div class="card sc" data-s="${s.id}"><div class="lg">${EM[DB.cats.find(c=>s.cat.toLowerCase().includes(c.split(' ')[0].toLowerCase()))||'Other']}</div><div style="flex:1"><b>${s.name}</b><br><small>⭐${s.rating} • ${s.cat} • ${s.open?'🟢 Open':'🔴 Closed'}</small></div><b>${area.eta} min</b></div>`).join('')||'<p class="card">Is category mein abhi koi shop nahi.</p>'):'<p class="card">Pehle apna PIN code check karo.</p>';
- $('#shopView').innerHTML=shop?`<h3>${DB.shops.find(s=>s.id==shop).name}</h3><div class="pg">`+DB.products.filter(p=>p.shop==shop&&p.on).map(p=>{const q=cart[p.id]||0;return `<div class="pc"><div class="pi">${PE[p.id]||'📦'}</div><b>${p.name}</b><div class="pr"><span><b>${inr(p.disc)}</b> <s>${inr(p.price)}</s></span>${q?`<span class="st"><button data-m="${p.id}">−</button>${q}<button data-p="${p.id}">+</button></span>`:`<button class="add" data-p="${p.id}" ${p.stock?'':'disabled'}>ADD</button>`}</div></div>`}).join('')+'</div>':'';
- const it=items(),sub=it.reduce((s,i)=>s+i.p.disc*i.q,0),n=it.reduce((s,i)=>s+i.q,0);
+ $('#cats').innerHTML=DB.cats.map(c=>`<div class="cat ${cat==c?'on':''}" data-c="${esc(c)}"><i>${EM[c]}</i>${esc(c.split(' ')[0])}</div>`).join('');
+ const sh=shops.filter(s=>!cat||String(s.cat).toLowerCase().includes(cat.split(' ')[0].toLowerCase()));
+ $('#shops').innerHTML=area?(sh.map(s=>`<div class="card sc" data-s="${esc(s.id)}"><div class="lg">🏪</div><div style="flex:1"><b>${esc(s.name)}</b><br><small>⭐${esc(s.rating||'New')} • ${esc(s.cat)} • FSSAI/GST dikhayi jayegi</small></div><b>${esc(area.eta)} min</b></div>`).join('')||'<p class="card">Abhi is area mein koi shop nahi.</p>'):'<p class="card">Pehle apna PIN code check karo.</p>';
+ const cur=shops.find(s=>s.id==shop);
+ $('#shopView').innerHTML=cur?`<h3>${esc(cur.name)}</h3><p style="font-size:12px;color:var(--mut)">${esc(cur.address)}${cur.fssai?' • FSSAI '+esc(cur.fssai):''}${cur.gstin?' • GSTIN '+esc(cur.gstin):''}</p><div class="pg">`+prods.map(p=>{const q=cart[p.id]||0;return `<div class="pc"><div class="pi">📦</div><b>${esc(p.name)}</b><div class="pr"><span><b>${inr(p.discPrice)}</b> <s>${inr(p.price)}</s></span>${q?`<span class="st"><button data-m="${esc(p.id)}">−</button>${q}<button data-p="${esc(p.id)}">+</button></span>`:`<button class="add" data-p="${esc(p.id)}" ${p.stock>0?'':'disabled'}>${p.stock>0?'ADD':'Khatam'}</button>`}</div></div>`}).join('')+'</div>':'';
+ const it=items(),sub=it.reduce((s,i)=>s+i.p.discPrice*i.q,0),n=it.reduce((s,i)=>s+i.q,0);
  $('#fb').hidden=!n;$('#fb').innerHTML=`<span>${n} item • ${inr(sub)}</span><b>Cart dekho ›</b>`;
- $('#cartBox').innerHTML=!n||!area?'Cart khali hai.':it.map(i=>`<div class="row" style="margin-bottom:8px"><span>${i.p.name}</span><span class="st"><button data-m="${i.p.id}">−</button>${i.q}<button data-p="${i.p.id}">+</button></span><b>${inr(i.p.disc*i.q)}</b></div>`).join('')+
- `<hr style="border:0;border-top:1px solid var(--bd);margin:10px 0"><div class="row">Subtotal<b>${inr(sub)}</b></div><div class="row">Delivery charge<b>${inr(area.fee)}</b></div><div class="row"><b>Total</b><b style="font-size:18px">${inr(sub+area.fee)}</b></div>
- <label>Delivery address</label><textarea id="addr">Flat 1, Demo Street, ${area.name}, ${area.pin}</textarea>
- <label>Payment</label><select id="pay"><option>UPI</option><option>Online</option><option>Cash on Delivery (agar admin ne enable kiya)</option></select>
- <button id="place" style="width:100%;margin-top:8px;padding:14px" ${sub<area.min?'disabled':''}>${sub<area.min?'Minimum order '+inr(area.min):'Order place karo'}</button>`;
- $('#ordBox').innerHTML=DB.orders.map(o=>`<div class="card row"><b>${o.id}</b><span>${o.status}</span><button class="alt">Support</button></div>`).join('')||'Abhi koi order nahi.';
+ $('#cartBox').innerHTML=!n||!area?'Cart khali hai.':it.map(i=>`<div class="row" style="margin-bottom:8px"><span>${esc(i.p.name)}</span><span class="st"><button data-m="${esc(i.p.id)}">−</button>${i.q}<button data-p="${esc(i.p.id)}">+</button></span><b>${inr(i.p.discPrice*i.q)}</b></div>`).join('')+
+ `<hr style="border:0;border-top:1px solid var(--bd);margin:10px 0"><div class="row">Subtotal<b>${inr(sub)}</b></div><div class="row">Delivery charge<b>${cfg.freeAbove&&sub>=cfg.freeAbove?'FREE':inr(area.fee)}</b></div><div class="row"><b>Total</b><b style="font-size:18px">${inr(sub+(cfg.freeAbove&&sub>=cfg.freeAbove?0:area.fee))}</b></div>
+ <label>Delivery address</label><textarea id="addr" placeholder="Ghar ka poora pata (kam se kam 8 akshar)"></textarea>
+ <label>Payment</label><select id="pay"><option value="COD">Cash on Delivery</option><option disabled>UPI / Online (jald aa raha hai)</option></select>
+ ${cfg.codEnabled?'':'<p class="warn">Cash on Delivery abhi band hai, order abhi nahi ho sakta.</p>'}
+ <button id="place" style="width:100%;margin-top:8px;padding:14px" ${sub<area.minOrder||!cfg.codEnabled?'disabled':''}>${sub<area.minOrder?'Minimum order '+inr(area.minOrder):'Order place karo'}</button>`;
+ $('#ordBox').innerHTML=ords.map(o=>`<div class="card"><div class="row"><b>#${esc(o.id.slice(0,6))}</b><span>${ST[o.status]||esc(o.status)}</span><b>${inr(o.total)}</b></div><small>${o.lines.map(l=>esc(l.name)+' ×'+l.qty).join(', ')}</small>${o.reason?'<br><small>Karan: '+esc(o.reason)+'</small>':''}<div class="row" style="margin-top:8px">${o.status=='PLACED'?`<button class="no" data-x="${esc(o.id)}">Cancel</button>`:''}${['ASSIGNED','PICKED'].includes(o.status)?`<button data-o="${esc(o.id)}">Delivery OTP dekho</button>`:''}</div></div>`).join('')||'Abhi koi order nahi.';
 }
-document.addEventListener('click',e=>{const t=e.target.closest('[data-c],[data-s],[data-p],[data-m],#chk,#place');if(!t)return;const d=t.dataset;
- if(t.id=='chk'){const a=areaOf($('#pin').value),m=$('#msg');area=null;
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-c],[data-s],[data-p],[data-m],[data-x],[data-o],#chk,#place');if(!t)return;const d=t.dataset;
+ try{
+ if(t.id=='chk'){const pin=$('#pin').value.trim(),m=$('#msg');area=null;shops=[];shop=null;cart={};
+  const s=/^\d{6}$/.test(pin)?await getDoc(doc(db,'areas',pin)):null,a=s&&s.exists()?s.data():null;
   if(!a||a.status=='RED')m.innerHTML='<span class="chip">❌ Is area mein abhi delivery nahi hai</span>';
   else if(a.status=='YELLOW')m.innerHTML='<span class="chip">⏸ Delivery abhi temporarily band hai</span>';
-  else{area=a;m.innerHTML=`<span class="chip">⚡ ${a.eta} min • Delivery ${inr(a.fee)} • Min order ${inr(a.min)}</span>`}}
+  else{area={...a,pin};m.innerHTML=`<span class="chip">⚡ ${esc(a.eta)} min • Delivery ${inr(a.fee)} • Min order ${inr(a.minOrder)}</span>`;
+   shops=(await list('shops',where('status','==','approved'),where('servicePins','array-contains',pin))).filter(x=>x.open)}}
  if(d.c!==undefined)cat=cat==d.c?'':d.c;
- if(d.s){if(shop&&shop!=d.s&&Object.keys(cart).length&&!confirm('Cart mein dusri shop ka saman hai. Cart khali karein?'))return;if(shop!=d.s)cart={};shop=d.s}
- if(d.p){const p=DB.products.find(x=>x.id==d.p);if((cart[d.p]||0)<p.stock)cart[d.p]=(cart[d.p]||0)+1;else toast('Itna stock nahi hai')}
+ if(d.s){if(shop&&shop!=d.s&&Object.keys(cart).length&&!confirm('Cart mein dusri shop ka saman hai. Cart khali karein?'))return;
+  if(shop!=d.s){cart={};shop=d.s;prods=await list('products',where('shopId','==',d.s),where('enabled','==',true))}}
+ if(d.p){const p=prods.find(x=>x.id==d.p);if((cart[d.p]||0)<p.stock)cart[d.p]=(cart[d.p]||0)+1;else toast('Itna stock nahi hai')}
  if(d.m&&--cart[d.m]<=0)delete cart[d.m];
- if(t.id=='place'){ // REAL: await call('placeOrder')({shopId,items,pin,address,payMethod}); server area/price/stock check karega
-  DB.orders.push({id:'FC'+(1000+DB.orders.length),status:'Placed (demo)'});cart={};toast('Demo order placed. Backend abhi connected nahi');go('orders')}
+ if(d.x&&confirm('Order cancel karein?')){await call('setStatus')({orderId:d.x,action:'cancel'});toast('Order cancel ho gaya')}
+ if(d.o){const s=await getDoc(doc(db,'orderSecrets',d.o));alert('Delivery OTP: '+s.data().otp+'\n(Sirf delivery boy ko batao jab saman mil jaye)')}
+ if(t.id=='place'){t.disabled=true;await call('placeOrder')({shopId:shop,items:Object.entries(cart).map(([id,qty])=>({id,qty})),pin:area.pin,address:$('#addr').value,payMethod:'COD'});cart={};toast('Order place ho gaya ✅');go('orders')}
+ }catch(err){toast(err.message||'Error');console.error(err)}
  draw()});
 $('#fb').onclick=()=>go('cart');
 draw();
