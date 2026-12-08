@@ -1,18 +1,19 @@
 <!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FlashCart Login</title><link rel="stylesheet" href="shared/style.css"></head>
-<body><header><b>⚡ FlashCart</b></header><main style="max-width:420px">
-<div class="card"><div class="row"><button id="t1">Login</button><button id="t2" class="alt">Naya account</button></div>
-<div id="nm" hidden><input id="name" placeholder="Poora naam"><label>Main kya hoon?</label><select id="want"><option value="customer">Customer</option><option value="seller">Shopkeeper (admin approval ke baad)</option><option value="delivery">Delivery partner (admin approval ke baad)</option></select></div>
+<body><main style="max-width:420px">
+<div class="logo"><b>⚡ Flash<span style="color:var(--pr)">Cart</span></b><p>Your Local Shops, Just a Tap Away.</p></div>
+<div class="card"><div class="seg"><button id="t1" class="on">Login</button><button id="t2">Naya account</button></div>
+<div id="nm" hidden><input id="name" placeholder="Poora naam"><label>Main kaun hoon?</label><select id="want"><option value="customer">Customer</option><option value="seller">Shopkeeper (admin approval ke baad)</option><option value="delivery">Delivery partner (admin approval ke baad)</option></select></div>
 <input id="em" type="email" placeholder="Email" autocomplete="email"><input id="pw" type="password" placeholder="Password (kam se kam 8 akshar)" autocomplete="current-password">
-<label id="cb" hidden><input id="ok" type="checkbox" style="width:auto"> Main Terms aur Privacy Policy accept karta/karti hoon.</label>
-<button id="go" style="width:100%;margin-top:8px">Login</button><p id="fp" style="text-align:center;margin-top:8px"><a href="#" id="rs">Password bhool gaye?</a></p><p id="msg" class="warn" hidden></p></div>
-<p class="warn" style="margin-top:10px">Admin account signup se nahi banta. Wo sirf owner ke secure script se banta hai.</p></main>
+<label id="cb" hidden><input id="ok" type="checkbox" style="width:auto;margin-right:6px">Main Terms aur Privacy Policy accept karta/karti hoon.</label>
+<button id="go" style="width:100%;margin-top:10px;padding:14px">Login</button><p id="fp" style="text-align:center;margin-top:10px"><a href="#" id="rs" style="color:var(--pr)">Password bhool gaye?</a></p><p id="msg" class="warn" hidden style="margin-top:10px"></p></div>
+<p style="text-align:center;font-size:12px;color:var(--mut);margin-top:12px">Admin account signup se nahi banta; wo sirf owner ke secure script se banta hai.</p></main>
 <script type="module">
 import {login,signup,reset,roleOf} from './shared/auth.js';
 import {auth} from './shared/firebase.js';
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 const $=s=>document.querySelector(s),home={admin:'admin/',seller:'seller/',delivery:'delivery/',customer:'customer/'};
 let mode='in';const say=m=>{$('#msg').hidden=false;$('#msg').textContent=m};
-function set(m){mode=m;$('#nm').hidden=$('#cb').hidden=m=='in';$('#go').textContent=m=='in'?'Login':'Account banao';$('#t1').className=m=='in'?'':'alt';$('#t2').className=m=='in'?'alt':'';$('#fp').hidden=m!='in'}
+function set(m){mode=m;$('#nm').hidden=$('#cb').hidden=m=='in';$('#fp').hidden=m!='in';$('#go').textContent=m=='in'?'Login':'Account banao';$('#t1').className=m=='in'?'on':'';$('#t2').className=m=='in'?'':'on';$('#msg').hidden=true}
 $('#t1').onclick=()=>set('in');$('#t2').onclick=()=>set('up');
 const err=e=>({'auth/invalid-credential':'Email ya password galat hai','auth/email-already-in-use':'Ye email pehle se registered hai','auth/weak-password':'Password kamzor hai','auth/invalid-email':'Email sahi nahi hai','auth/too-many-requests':'Bahut koshish ho gayi, thodi der baad try karo'}[e.code]||'Error: '+e.code);
 $('#go').onclick=async()=>{const em=$('#em').value.trim(),pw=$('#pw').value;
