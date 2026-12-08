@@ -1,11 +1,12 @@
-<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FlashCart Delivery</title><link rel="stylesheet" href="../shared/style.css"></head><body><main>
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FlashCart Delivery</title><link rel="stylesheet" href="../shared/style.css"></head><body hidden><main>
 <section id="dash"><h2>Delivery Dashboard</h2><div class="grid" id="st"></div><h2>Orders</h2><div id="jobs"></div></section>
 <section id="earn"><h2>Earnings</h2><div class="card" id="eb"></div></section>
 <section id="reg"><h2>Registration</h2><div class="card"><input placeholder="Naam"><input placeholder="Mobile"><input placeholder="Address"><input placeholder="Vehicle no. / Driving licence"><label>ID proof + photo</label><input type="file" multiple><label><input type="checkbox" style="width:auto"> Terms & Privacy accept</label><button onclick="alert('Demo: admin approval baaki')">Submit</button></div>
 <button class="alt" onclick="alert('Demo: complaint form')">Complaint report karo</button></section>
 </main><script type="module">
+import {guard,addLogout} from '../shared/auth.js';
 import {$,toast,nav,head,inr} from '../shared/app.js';
-head('🛵 Delivery Partner');nav([['dash','🏠 Home'],['earn','💰 Earnings'],['reg','📝 Profile']]);
+await guard('delivery');head('🛵 Delivery Partner');addLogout();nav([['dash','🏠 Home'],['earn','💰 Earnings'],['reg','📝 Profile']]);
 let jobs=[{id:'FC11',shop:'Sharma Kirana',to:'Flat 1, Daryaganj',pay:35,st:'Available',otp:'4821'}],done=0,today=0;
 function d(){$('#st').innerHTML=[['Available',jobs.filter(j=>j.st=='Available').length],['Active',jobs.filter(j=>['Accepted','Picked'].includes(j.st)).length],['Completed',done],['Aaj ki kamai',inr(today)]].map(([a,b])=>`<div class="card stat">${a}<b>${b}</b></div>`).join('');
 $('#eb').innerHTML=`Aaj: ${inr(today)}<br>Is mahine: ${inr(today+4200)}`;
