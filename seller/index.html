@@ -1,4 +1,4 @@
-<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FlashCart Seller</title><link rel="stylesheet" href="../shared/style.css"></head><body><main>
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FlashCart Seller</title><link rel="stylesheet" href="../shared/style.css"></head><body hidden><main>
 <section id="dash"><h2>Seller Dashboard</h2><div class="grid" id="stats"></div></section>
 <section id="prod"><h2>Products</h2><div class="card"><input id="pn" placeholder="Product name"><input id="pp" type="number" placeholder="Price"><input id="pd" type="number" placeholder="Discounted price"><input id="ps" type="number" placeholder="Stock"><button id="add">Add product</button></div><div class="wrap"><table id="pt"></table></div></section>
 <section id="ord"><h2>Orders</h2><div id="ob"></div></section>
@@ -10,8 +10,9 @@
 <label><input type="checkbox" style="width:auto"> Main Terms aur Privacy Policy accept karta/karti hoon, aur sahi product info (MRP, expiry, origin) dene ki zimmedari leta/leti hoon.</label>
 <button id="rg">Submit for approval</button><p class="warn">Bank details sirf payment gateway (jaise Razorpay Route) ke through lo; apne database mein bank secret store mat karo.</p></div></section>
 </main><script type="module">
+import {guard,addLogout} from '../shared/auth.js';
 import {DB,$,toast,nav,head,inr} from '../shared/app.js';
-head('🏪 Seller Panel');nav([['dash','📊 Home'],['prod','📦 Products'],['ord','🧾 Orders'],['sub','💳 Plan'],['reg','📝 KYC']]);
+await guard('seller');head('🏪 Seller Panel');addLogout();nav([['dash','📊 Home'],['prod','📦 Products'],['ord','🧾 Orders'],['sub','💳 Plan'],['reg','📝 KYC']]);
 const S='s1',me=DB.shops[0];
 let ords=[{id:'FC1',items:'Aata ×1',st:'New'},{id:'FC2',items:'Doodh ×2',st:'New'}];
 $('#stats').innerHTML=[['Total orders',128],['Aaj ke orders',9],['Monthly sales',inr(48200)],['Pending',2],['Completed',117],['Plan',me.plan]].map(([a,b])=>`<div class="card stat">${a}<b>${b}</b></div>`).join('');
