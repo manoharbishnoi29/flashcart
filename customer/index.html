@@ -1,4 +1,4 @@
-<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FlashCart</title><link rel="stylesheet" href="../shared/style.css"></head><body><main>
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FlashCart</title><link rel="stylesheet" href="../shared/style.css"></head><body hidden><main>
 <section id="home">
  <div class="card"><label>📍 Delivery PIN code</label><div class="row"><input id="pin" maxlength="6" inputmode="numeric" placeholder="110001" style="flex:1"><button id="chk">Check</button></div><div id="msg"></div></div>
  <div class="wrap"><div class="row" id="cats" style="flex-wrap:nowrap"></div></div>
@@ -10,8 +10,9 @@
 <section id="orders"><h2>📦 Orders</h2><div id="ordBox"></div></section>
 </main>
 <script type="module">
+import {guard,addLogout} from '../shared/auth.js';
 import {DB,$,toast,nav,head,inr,areaOf,tag} from '../shared/app.js';
-head('⚡ FlashCart');nav([['home','🏠 Home'],['cart','🛒 Cart'],['orders','📦 Orders']]);
+await guard('customer');head('⚡ FlashCart');addLogout();nav([['home','🏠 Home'],['cart','🛒 Cart'],['orders','📦 Orders']]);
 let area=null,shop=null,cart={};
 $('#cats').innerHTML=DB.cats.map(c=>`<button class="alt" style="white-space:nowrap">${c}</button>`).join('');
 $('#chk').onclick=()=>{const a=areaOf($('#pin').value),m=$('#msg');area=null;
