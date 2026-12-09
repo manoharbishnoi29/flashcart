@@ -100,7 +100,7 @@ form.addEventListener("submit", async (e) => {
     if (mode === "login") await login(email, password);
     else await signup(email, password);
   } catch (err) {
-    show(err.custom || ERRORS[err.code] || "Kuch gadbad hui. Dobara try karo.", "err");
+    show(err.custom || ERRORS[err.code] || ("Kuch gadbad hui: " + (err.code || err.message)), "err");
   } finally {
     busy(false);
   }
