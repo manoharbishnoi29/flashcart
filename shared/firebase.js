@@ -4,12 +4,12 @@ import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-aut
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "PASTE_YOUR_API_KEY",
-  authDomain: "flashcart-d139f.firebaseapp.com",
-  projectId: "flashcart-d139f",
-  storageBucket: "PASTE_YOUR_STORAGE_BUCKET",
-  messagingSenderId: "PASTE_YOUR_SENDER_ID",
-  appId: "PASTE_YOUR_APP_ID"
+  apiKey: "AlzaSyAt801QzI3PM N_Z0zv89vFS8iJdCGyK5Js",
+  authDomain: "flashcart-8a25f. firebaseapp.com",
+  projectId: "flashcart-8a25f",
+  storageBucket: "flashcart-8a 25f.firebasestorage.app",
+  messagingSenderId: "952947573414",
+  appId: "1:952947573414:web :29073d248ddb39fac3ea67"
 };
 
 const app = initializeApp(firebaseConfig);
