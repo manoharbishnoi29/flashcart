@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f2937">
+<title>Admin Login | FlashCart</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/style.css">
+</head>
+<body class="role-admin">
+<div class="hero">
+  <div class="brand"><span class="bolt">&#9889;</span>FlashCart</div>
+  <p>Poora FlashCart ek jagah se control karo.</p>
+</div>
+<main class="sheet">
+  <h1>Admin login</h1>
+  <p class="sub">Sirf authorised admin ke liye.</p>
+  <div id="msg" class="msg" role="alert"></div>
+  <form id="authForm" data-role="admin" data-mode="login" data-next="dashboard.html" autocomplete="on">
+    <div class="field"><label for="email">Email</label><input id="email" type="email" placeholder="aap@example.com" required autocomplete="email"></div>
+    <div class="field"><label for="password">Password</label><div class="pw"><input id="password" type="password" placeholder="Password" required minlength="6" autocomplete="current-password"><button type="button">Show</button></div></div>
+    <button id="submitBtn" class="btn" type="submit">Login karo</button>
+  </form>
+  <p class="switch">Ye panel sirf Admin ke liye hai.</p>
+  <p class="switch"><a href="../index.html">Doosra panel chuno</a></p>
+</main>
+<script type="module" src="../shared/auth.js"></script>
+</body>
+</html>
