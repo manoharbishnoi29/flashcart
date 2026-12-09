@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c831f">
+<title>Customer Signup | FlashCart</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/style.css">
+</head>
+<body class="role-customer">
+<div class="hero">
+  <div class="brand"><span class="bolt">&#9889;</span>FlashCart</div>
+  <p>Dukaan ka saamaan, minutes mein aapke darwaze par.</p>
+</div>
+<main class="sheet">
+  <h1>Apna account banao</h1>
+  <p class="sub">Apne shehar ki dukaanon se order karna shuru karo.</p>
+  <div id="msg" class="msg" role="alert"></div>
+  <form id="authForm" data-role="customer" data-mode="signup" data-next="home.html" autocomplete="on">
+    <div class="field"><label for="name">Poora naam</label><input id="name" type="text" placeholder="Aapka naam" required autocomplete="name"></div>
+    <div class="field"><label for="phone">Mobile number</label><input id="phone" type="tel" placeholder="10 digit number" required inputmode="numeric" maxlength="10" autocomplete="tel"></div>
+    <div class="field"><label for="email">Email</label><input id="email" type="email" placeholder="aap@example.com" required autocomplete="email"></div>
+    <div class="field"><label for="password">Password</label><div class="pw"><input id="password" type="password" placeholder="Kam se kam 6 akshar" required minlength="6" autocomplete="new-password"><button type="button">Show</button></div></div>
+    <div class="field"><label for="confirm">Password dobara</label><div class="pw"><input id="confirm" type="password" placeholder="Same password" required minlength="6" autocomplete="new-password"><button type="button">Show</button></div></div>
+    <button id="submitBtn" class="btn" type="submit">Account banao</button>
+  </form>
+  <p class="switch">Pehle se account hai? <a href="login.html">Login karo</a></p>
+  <p class="switch"><a href="../index.html">Doosra panel chuno</a></p>
+</main>
+<script type="module" src="../shared/auth.js"></script>
+</body>
+</html>
