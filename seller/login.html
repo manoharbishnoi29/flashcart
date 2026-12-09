@@ -3,28 +3,28 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0c831f">
-<title>Customer Login | FlashCart</title>
+<meta name="theme-color" content="#e8590c">
+<title>Seller Login | FlashCart</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared/style.css">
 </head>
-<body class="role-customer">
+<body class="role-seller">
 <div class="hero">
   <div class="brand"><span class="bolt">&#9889;</span>FlashCart</div>
-  <p>Dukaan ka saamaan, minutes mein aapke darwaze par.</p>
+  <p>Apni dukaan online lao, delivery hum sambhalenge.</p>
 </div>
 <main class="sheet">
-  <h1>Wapas aaye, swagat hai</h1>
-  <p class="sub">Login karke apni pasand ki dukaan se order karo.</p>
+  <h1>Dukaan panel mein login</h1>
+  <p class="sub">Apne orders aur products yahan manage karo.</p>
   <div id="msg" class="msg" role="alert"></div>
-  <form id="authForm" data-role="customer" data-mode="login" data-next="home.html" autocomplete="on">
+  <form id="authForm" data-role="seller" data-mode="login" data-next="dashboard.html" autocomplete="on">
     <div class="field"><label for="email">Email</label><input id="email" type="email" placeholder="aap@example.com" required autocomplete="email"></div>
     <div class="field"><label for="password">Password</label><div class="pw"><input id="password" type="password" placeholder="Password" required minlength="6" autocomplete="current-password"><button type="button">Show</button></div></div>
     <button id="submitBtn" class="btn" type="submit">Login karo</button>
   </form>
-  <p class="switch">Naye ho? <a href="signup.html">Account banao</a></p>
+  <p class="switch">Nayi dukaan? <a href="signup.html">Dukaan register karo</a></p>
   <p class="switch"><a href="../index.html">Doosra panel chuno</a></p>
 </main>
 <script type="module" src="../shared/auth.js"></script>
