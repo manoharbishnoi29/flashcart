@@ -8,7 +8,7 @@ const firebaseConfig = {
   projectId: "flashcart-8a25f",
   storageBucket: "flashcart-8a25f.firebasestorage.app",
   messagingSenderId: "952947573414",
-  appId: "1:952947573414:web:29073d248ddb39fac3ea67"
+  appId: "1:952947573414:web:502680fa93ae65cfc3ea67"
 };
 
 const app = initializeApp(firebaseConfig);
