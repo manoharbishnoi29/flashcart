@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlashCart Dashboard</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#f4f5f9;
+ color:#222;
+}
+header{
+ background:#ed5b00;
+ color:white;
+ padding:20px;
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+}
+header h2{margin:0}
+.container{
+ max-width:1000px;
+ margin:auto;
+ padding:18px;
+}
+.welcome{
+ background:white;
+ padding:20px;
+ border-radius:14px;
+ margin-bottom:18px;
+}
+.grid{
+ display:grid;
+ grid-template-columns:repeat(2,1fr);
+ gap:13px;
+}
+.card{
+ background:white;
+ padding:20px;
+ border-radius:13px;
+ box-shadow:0 2px 8px #0000000b;
+}
+.card h3{margin-top:0}
+.card p{color:#666;font-size:14px}
+button{
+ border:0;
+ padding:11px 15px;
+ border-radius:8px;
+ background:#ed5b00;
+ color:white;
+ font-weight:bold;
+ cursor:pointer;
+}
+.logout{background:#b3261e}
+.status{
+ display:inline-block;
+ padding:7px 12px;
+ background:#fff0e5;
+ border-radius:20px;
+ color:#a43c00;
+ font-size:13px;
+}
+#loading{text-align:center;padding:40px}
+#app{display:none}
+@media(max-width:500px){
+ .grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+ <h2>⚡ FlashCart</h2>
+ <button class="logout" id="logoutBtn">Logout</button>
+</header>
+
+<div class="container">
+
+<div id="loading">Dashboard Loading...</div>
+
+<div id="app">
+
+ <div class="welcome">
+  <h2 id="welcomeName">Welcome!</h2>
+  <p id="userEmail"></p>
+  <p>Your Role: <span class="status" id="userRole"></span></p>
+ </div>
+
+ <div class="grid" id="dashboardCards"></div>
+
+</div>
+
+</div>
+
+<script type="module">
+
+import {auth,db} from "./shared/firebase.js";
+
+import {
+ onAuthStateChanged,
+ signOut
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+import {
+ doc,getDoc
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const loading=document.getElementById("loading");
+const app=document.getElementById("app");
+const cards=document.getElementById("dashboardCards");
+
+function showError(text){
+ loading.textContent=text;
+}
+
+function createCard(title,description,url,buttonText="Open"){
+ return `
+ <div class="card">
+  <h3>${title}</h3>
+  <p>${description}</p>
+  <button onclick="location.href='${url}'">${buttonText}</button>
+ </div>`;
+}
+
+onAuthStateChanged(auth,async(user)=>{
+
+ if(!user){
+  location.href="index.html";
+  return;
+ }
+
+ try{
+
+  const userRef=doc(db,"users",user.uid);
+  const userSnap=await getDoc(userRef);
+
+  if(!userSnap.exists()){
+   showError("User profile nahi mila. Admin se contact karein.");
+   return;
+  }
+
+  const data=userSnap.data();
+
+  const role=String(data.role||"").toLowerCase();
+
+  document.getElementById("welcomeName").textContent=
+   "Welcome, "+(data.name||data.displayName||"User");
+
+  document.getElementById("userEmail").textContent=user.email||"";
+  document.getElementById("userRole").textContent=role||"Not assigned";
+
+  let html="";
+
+  if(role==="customer" || role==="user"){
+
+   html+=createCard(
+    "🛍️ Browse Shops",
+    "Apne aas-paas ki shops dekhein.",
+    "home.html"
+   );
+
+   html+=createCard(
+    "📦 My Orders",
+    "Apne orders aur unka status dekhein.",
+    "orders.html"
+   );
+
+  }
+
+  else if(
+   role==="shopkeeper" ||
+   role==="seller" ||
+   role==="merchant"
+  ){
+
+   html+=createCard(
+    "🏪 My Shop",
+    "Apni shop ki details manage karein.",
+    "my-shop.html"
+   );
+
+   html+=createCard(
+    "📦 Products",
+    "Products add, edit aur delete karein.",
+    "products.html"
+   );
+
+   html+=createCard(
+    "🧾 Shop Orders",
+    "Customers ke orders manage karein.",
+    "shop-orders.html"
+   );
+
+   html+=createCard(
+    "💰 Earnings",
+    "Apni shop ki sales dekhein.",
+    "earnings.html"
+   );
+
+  }
+
+  else if(
+   role==="delivery" ||
+   role==="delivery_partner"
+  ){
+
+   html+=createCard(
+    "🚚 My Deliveries",
+    "Assigned orders dekhein.",
+    "deliveries.html"
+   );
+
+   html+=createCard(
+    "📍 Delivery Areas",
+    "Apne assigned delivery areas dekhein.",
+    "delivery-area.html"
+   );
+
+   html+=createCard(
+    "💰 Salary",
+    "Apni payment details dekhein.",
+    "salary.html"
+   );
+
+  }
+
+  else if(role==="admin"){
+
+   html+=createCard(
+    "⚙️ Admin Panel",
+    "FlashCart ka complete control panel.",
+    "admin.html"
+   );
+
+  }
+
+  else{
+   showError("Aapka role sahi set nahi hai. Admin se contact karein.");
+   return;
+  }
+
+  cards.innerHTML=html;
+
+  loading.style.display="none";
+  app.style.display="block";
+
+ }catch(error){
+  console.error(error);
+  showError("Error: "+error.message);
+ }
+
+});
+
+document.getElementById("logoutBtn").addEventListener("click",async()=>{
+ await signOut(auth);
+ location.href="index.html";
+});
+
+</script>
+
+</body>
+</html>
