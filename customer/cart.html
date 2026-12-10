@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#087f2d">
+
+<title>FlashCart - My Cart</title>
+
+<style>
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    background: #f5f7f5;
+    color: #17231b;
+}
+
+header {
+    background: #087f2d;
+    color: white;
+    padding: 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+header a {
+    color: white;
+    text-decoration: none;
+}
+
+.container {
+    max-width: 850px;
+    margin: auto;
+    padding: 20px 15px 110px;
+}
+
+.back {
+    display: inline-block;
+    color: #087f2d;
+    text-decoration: none;
+    font-weight: bold;
+    margin-bottom: 20px;
+}
+
+h1 {
+    font-size: 27px;
+    margin-bottom: 8px;
+}
+
+.subtitle {
+    color: #777;
+    margin-bottom: 25px;
+}
+
+.shop-name {
+    background: #e3f8e9;
+    color: #087f2d;
+    padding: 15px;
+    border-radius: 10px;
+    margin-bottom: 15px;
+    font-weight: bold;
+}
+
+.cart-item {
+    background: white;
+    padding: 15px;
+    border-radius: 13px;
+    display: flex;
+    gap: 13px;
+    margin-bottom: 13px;
+    border: 1px solid #eee;
+}
+
+.cart-item img {
+    width: 85px;
+    height: 85px;
+    object-fit: cover;
+    border-radius: 10px;
+    background: #eee;
+}
+
+.item-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.item-info h3 {
+    font-size: 16px;
+    margin-bottom: 7px;
+}
+
+.item-price {
+    color: #087f2d;
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+
+.quantity {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.quantity button {
+    width: 30px;
+    height: 30px;
+    border: none;
+    background: #e3f8e9;
+    color: #087f2d;
+    border-radius: 7px;
+    font-size: 18px;
+}
+
+.remove {
+    border: none;
+    background: none;
+    color: #e53935;
+    margin-top: 10px;
+    cursor: pointer;
+}
+
+.summary {
+    background: white;
+    padding: 20px;
+    border-radius: 13px;
+    margin-top: 22px;
+}
+
+.summary h2 {
+    font-size: 20px;
+    margin-bottom: 20px;
+}
+
+.row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 15px;
+    color: #666;
+}
+
+.total {
+    border-top: 1px solid #eee;
+    padding-top: 16px;
+    color: #17231b;
+    font-size: 19px;
+    font-weight: bold;
+}
+
+.checkout {
+    width: 100%;
+    padding: 15px;
+    border: none;
+    background: #087f2d;
+    color: white;
+    border-radius: 9px;
+    font-size: 16px;
+    font-weight: bold;
+    margin-top: 20px;
+    cursor: pointer;
+}
+
+.checkout:disabled {
+    background: #999;
+}
+
+.empty {
+    background: white;
+    padding: 45px 20px;
+    text-align: center;
+    border-radius: 13px;
+}
+
+.empty div {
+    font-size: 55px;
+    margin-bottom: 15px;
+}
+
+.empty button {
+    background: #087f2d;
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 8px;
+    margin-top: 20px;
+}
+
+.note {
+    color: #888;
+    font-size: 12px;
+    margin-top: 15px;
+    line-height: 1.5;
+}
+
+@media(max-width:400px) {
+    .cart-item img {
+        width: 70px;
+        height: 70px;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+    <h2>⚡ FlashCart</h2>
+    <a href="home.html">Home</a>
+</header>
+
+<main class="container">
+
+<a href="home.html" class="back">
+    ← Continue Shopping
+</a>
+
+<h1>My Shopping Cart 🛒</h1>
+
+<p class="subtitle">
+    Review your selected products.
+</p>
+
+<div id="cartContent"></div>
+
+<div id="summary" class="summary" hidden>
+
+    <h2>Bill Details</h2>
+
+    <div class="row">
+        <span>Items Total</span>
+        <strong id="subtotal">₹0</strong>
+    </div>
+
+    <div class="row">
+        <span>Delivery Charges</span>
+        <strong id="delivery">Calculated at checkout</strong>
+    </div>
+
+    <div class="row total">
+        <span>Product Total</span>
+        <strong id="grandTotal">₹0</strong>
+    </div>
+
+    <button class="checkout" id="checkoutBtn">
+        Proceed to Checkout →
+    </button>
+
+    <p class="note">
+        Delivery charges will be confirmed according to
+        your location and delivery area.
+    </p>
+
+</div>
+
+</main>
+
+<script type="module">
+
+import { auth } from "./shared/firebase.js";
+
+import {
+    onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+
+const cartContent = document.getElementById("cartContent");
+
+const summary = document.getElementById("summary");
+
+let cart = null;
+
+
+function getCart() {
+
+    try {
+
+        const saved = localStorage.getItem("flashcart_cart");
+
+        const parsed = saved ? JSON.parse(saved) : null;
+
+        if (
+            !parsed ||
+            !Array.isArray(parsed.items) ||
+            !parsed.shopId
+        ) {
+            return null;
+        }
+
+        return parsed;
+
+    } catch(error) {
+
+        console.error(error);
+        return null;
+
+    }
+
+}
+
+
+function saveCart() {
+
+    localStorage.setItem(
+        "flashcart_cart",
+        JSON.stringify(cart)
+    );
+
+}
+
+
+function formatPrice(amount) {
+
+    return "₹" + amount.toFixed(2);
+
+}
+
+
+function renderCart() {
+
+    cart = getCart();
+
+    cartContent.innerHTML = "";
+
+    if (!cart || cart.items.length === 0) {
+
+        summary.hidden = true;
+
+        cartContent.innerHTML = `
+            <div class="empty">
+
+                <div>🛒</div>
+
+                <h2>Your Cart is Empty</h2>
+
+                <p>Add some products to continue shopping.</p>
+
+                <button onclick="location.href='home.html'">
+                    Explore Shops
+                </button>
+
+            </div>
+        `;
+
+        return;
+
+    }
+
+
+    const shopName = document.createElement("div");
+
+    shopName.className = "shop-name";
+
+    shopName.textContent =
+        "🏪 " + (cart.shopName || "Selected Shop");
+
+    cartContent.appendChild(shopName);
+
+
+    let subtotal = 0;
+
+    cart.items.forEach((item, index) => {
+
+        const price = Number(item.price);
+
+        const quantity = Number(item.quantity);
+
+        if (
+            !item.id ||
+            !Number.isFinite(price) ||
+            price < 0 ||
+            !Number.isInteger(quantity) ||
+            quantity < 1
+        ) {
+            return;
+        }
+
+        subtotal += price * quantity;
+
+        const card = document.createElement("div");
+
+        card.className = "cart-item";
+
+
+        const img = document.createElement("img");
+
+        img.src = item.image || "https://placehold.co/100x100?text=Product";
+
+        img.alt = item.name || "Product";
+
+        img.onerror = () => {
+            img.src = "https://placehold.co/100x100?text=Product";
+        };
+
+
+        const info = document.createElement("div");
+
+        info.className = "item-info";
+
+
+        const name = document.createElement("h3");
+
+        name.textContent = item.name || "Product";
+
+
+        const itemPrice = document.createElement("div");
+
+        itemPrice.className = "item-price";
+
+        itemPrice.textContent = formatPrice(price * quantity);
+
+
+        const quantityBox = document.createElement("div");
+
+        quantityBox.className = "quantity";
+
+
+        const minus = document.createElement("button");
+
+        minus.textContent = "−";
+
+        minus.onclick = () => changeQuantity(index, -1);
+
+
+        const count = document.createElement("strong");
+
+        count.textContent = quantity;
+
+
+        const plus = document.createElement("button");
+
+        plus.textContent = "+";
+
+        plus.onclick = () => changeQuantity(index, 1);
+
+
+        quantityBox.append(minus, count, plus);
+
+
+        const remove = document.createElement("button");
+
+        remove.className = "remove";
+
+        remove.textContent = "Remove";
+
+        remove.onclick = () => removeItem(index);
+
+
+        info.append(
+            name,
+            itemPrice,
+            quantityBox,
+            remove
+        );
+
+
+        card.append(img, info);
+
+        cartContent.appendChild(card);
+
+    });
+
+
+    document.getElementById("subtotal").textContent =
+        formatPrice(subtotal);
+
+    document.getElementById("grandTotal").textContent =
+        formatPrice(subtotal);
+
+    summary.hidden = false;
+
+    document.getElementById("checkoutBtn").disabled =
+        subtotal <= 0;
+
+}
+
+
+function changeQuantity(index, change) {
+
+    if (!cart || !cart.items[index]) return;
+
+    const item = cart.items[index];
+
+    item.quantity += change;
+
+    if (item.quantity <= 0) {
+
+        cart.items.splice(index, 1);
+
+    }
+
+    saveCart();
+
+    renderCart();
+
+}
+
+
+function removeItem(index) {
+
+    if (!cart) return;
+
+    cart.items.splice(index, 1);
+
+    saveCart();
+
+    renderCart();
+
+}
+
+
+document.getElementById("checkoutBtn")
+.addEventListener("click", () => {
+
+    if (!cart || cart.items.length === 0) return;
+
+    window.location.href = "checkout.html";
+
+});
+
+
+onAuthStateChanged(auth, user => {
+
+    if (!user) {
+
+        window.location.href = "index.html";
+
+        return;
+
+    }
+
+    renderCart();
+
+});
+
+</script>
+
+</body>
+</html>
