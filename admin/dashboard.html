@@ -2,72 +2,33 @@
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FlashCart Dashboard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlashCart Admin Dashboard</title>
 
 <style>
 *{box-sizing:border-box}
-body{
- margin:0;
- font-family:Arial,sans-serif;
- background:#f4f5f9;
- color:#222;
-}
-header{
- background:#ed5b00;
- color:white;
- padding:20px;
- display:flex;
- justify-content:space-between;
- align-items:center;
-}
+body{margin:0;font-family:Arial;background:#f3f5f9;color:#222}
+header{background:#ed5b00;color:white;padding:20px}
 header h2{margin:0}
-.container{
- max-width:1000px;
- margin:auto;
- padding:18px;
+.container{max-width:1100px;margin:auto;padding:16px}
+.welcome,.card,.panel{
+ background:white;padding:18px;border-radius:13px;
+ margin-bottom:14px;box-shadow:0 2px 8px #0000000c
 }
-.welcome{
- background:white;
- padding:20px;
- border-radius:14px;
- margin-bottom:18px;
-}
-.grid{
- display:grid;
- grid-template-columns:repeat(2,1fr);
- gap:13px;
-}
-.card{
- background:white;
- padding:20px;
- border-radius:13px;
- box-shadow:0 2px 8px #0000000b;
-}
-.card h3{margin-top:0}
-.card p{color:#666;font-size:14px}
-button{
- border:0;
- padding:11px 15px;
- border-radius:8px;
- background:#ed5b00;
- color:white;
- font-weight:bold;
- cursor:pointer;
-}
-.logout{background:#b3261e}
-.status{
- display:inline-block;
- padding:7px 12px;
- background:#fff0e5;
- border-radius:20px;
- color:#a43c00;
- font-size:13px;
-}
-#loading{text-align:center;padding:40px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.card h3{font-size:14px;color:#666;margin:0}
+.number{font-size:27px;font-weight:bold;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+button{border:0;background:#ed5b00;color:white;padding:11px;
+border-radius:8px;font-weight:bold;cursor:pointer;width:100%}
+.logout{background:#b3261e;width:auto}
+.item{border-bottom:1px solid #eee;padding:12px 0}
+.small{font-size:13px;color:#777}
 #app{display:none}
-@media(max-width:500px){
- .grid{grid-template-columns:1fr}
+.error{background:#ffebee;padding:12px;border-radius:8px}
+@media(min-width:700px){
+.stats{grid-template-columns:repeat(4,1fr)}
+.grid{grid-template-columns:repeat(3,1fr)}
 }
 </style>
 </head>
@@ -75,8 +36,8 @@ button{
 <body>
 
 <header>
- <h2>⚡ FlashCart</h2>
- <button class="logout" id="logoutBtn">Logout</button>
+<h2>⚡ FlashCart Admin</h2>
+<p>Admin Control Dashboard</p>
 </header>
 
 <div class="container">
@@ -85,16 +46,50 @@ button{
 
 <div id="app">
 
- <div class="welcome">
-  <h2 id="welcomeName">Welcome!</h2>
-  <p id="userEmail"></p>
-  <p>Your Role: <span class="status" id="userRole"></span></p>
- </div>
-
- <div class="grid" id="dashboardCards"></div>
-
+<div class="welcome">
+<h2>Welcome Admin 👋</h2>
+<p id="email"></p>
+<p>Role: Administrator</p>
+<button class="logout" id="logout">Logout</button>
 </div>
 
+<h3>📊 Business Overview</h3>
+
+<div class="stats">
+<div class="card"><h3>Total Users</h3><div class="number" id="users">0</div></div>
+<div class="card"><h3>Total Shops</h3><div class="number" id="shops">0</div></div>
+<div class="card"><h3>Pending Shops</h3><div class="number" id="pendingShops">0</div></div>
+<div class="card"><h3>Approved Shops</h3><div class="number" id="approvedShops">0</div></div>
+<div class="card"><h3>Total Orders</h3><div class="number" id="orders">0</div></div>
+<div class="card"><h3>Pending Orders</h3><div class="number" id="pendingOrders">0</div></div>
+<div class="card"><h3>Delivery Partners</h3><div class="number" id="partners">0</div></div>
+<div class="card"><h3>Total Products</h3><div class="number" id="products">0</div></div>
+</div>
+
+<div class="panel">
+<h3>⚙️ Admin Management</h3>
+<div class="grid">
+<button onclick="go('admin.html')">Admin Panel</button>
+<button onclick="go('admin.html')">Shop Approval</button>
+<button onclick="go('admin.html')">User Management</button>
+<button onclick="go('admin.html')">Order Management</button>
+<button onclick="go('admin.html')">Delivery Management</button>
+<button onclick="go('admin.html')">Delivery Areas</button>
+</div>
+</div>
+
+<div class="panel">
+<h3>🧾 Recent Orders</h3>
+<div id="recentOrders">Loading...</div>
+</div>
+
+<div class="panel">
+<h3>🔄 Refresh Dashboard</h3>
+<button id="refresh">Refresh Data</button>
+<p class="small">Data Firestore से लोड होगा।</p>
+</div>
+
+</div>
 </div>
 
 <script type="module">
@@ -102,32 +97,23 @@ button{
 import {auth,db} from "./shared/firebase.js";
 
 import {
- onAuthStateChanged,
- signOut
+ onAuthStateChanged,signOut
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 import {
- doc,getDoc
+ doc,getDoc,collection,getDocs
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-const loading=document.getElementById("loading");
-const app=document.getElementById("app");
-const cards=document.getElementById("dashboardCards");
+const $=id=>document.getElementById(id);
 
-function showError(text){
- loading.textContent=text;
+window.go=(page)=>location.href=page;
+
+function showError(error){
+ $("loading").innerHTML=
+ '<div class="error">'+error+'</div>';
 }
 
-function createCard(title,description,url,buttonText="Open"){
- return `
- <div class="card">
-  <h3>${title}</h3>
-  <p>${description}</p>
-  <button onclick="location.href='${url}'">${buttonText}</button>
- </div>`;
-}
-
-onAuthStateChanged(auth,async(user)=>{
+onAuthStateChanged(auth,async user=>{
 
  if(!user){
   location.href="index.html";
@@ -136,127 +122,85 @@ onAuthStateChanged(auth,async(user)=>{
 
  try{
 
-  const userRef=doc(db,"users",user.uid);
-  const userSnap=await getDoc(userRef);
+  const profile=await getDoc(doc(db,"users",user.uid));
 
-  if(!userSnap.exists()){
-   showError("User profile nahi mila. Admin se contact karein.");
+  if(!profile.exists() || profile.data().role!=="admin"){
+   showError("Access Denied: Admin account required.");
    return;
   }
 
-  const data=userSnap.data();
+  $("email").textContent=user.email||"";
+  $("loading").style.display="none";
+  $("app").style.display="block";
 
-  const role=String(data.role||"").toLowerCase();
+  await loadDashboard();
 
-  document.getElementById("welcomeName").textContent=
-   "Welcome, "+(data.name||data.displayName||"User");
-
-  document.getElementById("userEmail").textContent=user.email||"";
-  document.getElementById("userRole").textContent=role||"Not assigned";
-
-  let html="";
-
-  if(role==="customer" || role==="user"){
-
-   html+=createCard(
-    "🛍️ Browse Shops",
-    "Apne aas-paas ki shops dekhein.",
-    "home.html"
-   );
-
-   html+=createCard(
-    "📦 My Orders",
-    "Apne orders aur unka status dekhein.",
-    "orders.html"
-   );
-
-  }
-
-  else if(
-   role==="shopkeeper" ||
-   role==="seller" ||
-   role==="merchant"
-  ){
-
-   html+=createCard(
-    "🏪 My Shop",
-    "Apni shop ki details manage karein.",
-    "my-shop.html"
-   );
-
-   html+=createCard(
-    "📦 Products",
-    "Products add, edit aur delete karein.",
-    "products.html"
-   );
-
-   html+=createCard(
-    "🧾 Shop Orders",
-    "Customers ke orders manage karein.",
-    "shop-orders.html"
-   );
-
-   html+=createCard(
-    "💰 Earnings",
-    "Apni shop ki sales dekhein.",
-    "earnings.html"
-   );
-
-  }
-
-  else if(
-   role==="delivery" ||
-   role==="delivery_partner"
-  ){
-
-   html+=createCard(
-    "🚚 My Deliveries",
-    "Assigned orders dekhein.",
-    "deliveries.html"
-   );
-
-   html+=createCard(
-    "📍 Delivery Areas",
-    "Apne assigned delivery areas dekhein.",
-    "delivery-area.html"
-   );
-
-   html+=createCard(
-    "💰 Salary",
-    "Apni payment details dekhein.",
-    "salary.html"
-   );
-
-  }
-
-  else if(role==="admin"){
-
-   html+=createCard(
-    "⚙️ Admin Panel",
-    "FlashCart ka complete control panel.",
-    "admin.html"
-   );
-
-  }
-
-  else{
-   showError("Aapka role sahi set nahi hai. Admin se contact karein.");
-   return;
-  }
-
-  cards.innerHTML=html;
-
-  loading.style.display="none";
-  app.style.display="block";
-
- }catch(error){
-  console.error(error);
-  showError("Error: "+error.message);
+ }catch(e){
+  showError("Login verification failed: "+e.message);
  }
 
 });
 
-document.getElementById("logoutBtn").addEventListener("click",async()=>{
+async function loadDashboard(){
+
+ try{
+
+  const [u,s,o,d,p]=await Promise.all([
+   getDocs(collection(db,"users")),
+   getDocs(collection(db,"shops")),
+   getDocs(collection(db,"orders")),
+   getDocs(collection(db,"deliveryPartners")),
+   getDocs(collection(db,"products"))
+  ]);
+
+  $("users").textContent=u.size;
+  $("shops").textContent=s.size;
+  $("orders").textContent=o.size;
+  $("partners").textContent=d.size;
+  $("products").textContent=p.size;
+
+  $("pendingShops").textContent=s.docs.filter(x=>
+   String(x.data().status||"pending").toLowerCase()==="pending"
+  ).length;
+
+  $("approvedShops").textContent=s.docs.filter(x=>
+   ["approved","active"].includes(
+    String(x.data().status||"").toLowerCase()
+   )
+  ).length;
+
+  $("pendingOrders").textContent=o.docs.filter(x=>
+   String(x.data().orderStatus||"pending").toLowerCase()==="pending"
+  ).length;
+
+  const recent=[...o.docs].sort((a,b)=>{
+   const at=a.data().createdAt?.toMillis?.()||0;
+   const bt=b.data().createdAt?.toMillis?.()||0;
+   return bt-at;
+  }).slice(0,5);
+
+  $("recentOrders").innerHTML=recent.length?
+   recent.map(x=>{
+    const v=x.data();
+    return `<div class="item">
+     <b>Order: ${x.id}</b>
+     <p>Amount: ₹${Number(v.total||0)}</p>
+     <p>Status: ${v.orderStatus||"pending"}</p>
+     <span class="small">Customer: ${v.customerName||v.customerId||"-"}</span>
+    </div>`;
+   }).join("")
+   :"No orders found.";
+
+ }catch(e){
+  showError("Data load failed: "+e.message+
+   ". Firestore Rules aur collection permissions check karein.");
+ }
+
+}
+
+$("refresh").addEventListener("click",loadDashboard);
+
+$("logout").addEventListener("click",async()=>{
  await signOut(auth);
  location.href="index.html";
 });
