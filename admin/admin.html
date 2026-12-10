@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlashCart Admin Panel</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f4f5f9;color:#202124}
+header{background:#ed5b00;color:white;padding:20px}
+header h1{margin:0;font-size:25px}
+header p{margin:7px 0 0}
+.container{padding:16px;max-width:1100px;margin:auto}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.card,.panel{background:white;padding:17px;border-radius:14px;margin-bottom:14px;box-shadow:0 2px 9px #0000000b}
+.card h3{margin:0;color:#666;font-size:14px}
+.card strong{font-size:27px;display:block;margin-top:10px}
+nav{display:flex;gap:8px;overflow-x:auto;padding:12px 0}
+nav button{white-space:nowrap;border:0;background:white;padding:12px 16px;border-radius:9px;font-weight:bold}
+nav button.active{background:#ed5b00;color:white}
+input,select{width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;margin:7px 0 13px;font-size:15px}
+button{cursor:pointer}
+.action{border:0;padding:9px 12px;border-radius:7px;margin:3px;background:#ed5b00;color:white}
+.reject{background:#c62828}
+.green{background:#168344}
+.item{border:1px solid #eee;padding:13px;border-radius:10px;margin:10px 0;overflow-wrap:anywhere}
+.item p{margin:7px 0;color:#555}
+.badge{display:inline-block;padding:5px 9px;background:#fff0e5;border-radius:20px;font-size:12px}
+.section{display:none}
+.section.show{display:block}
+.small{color:#777;font-size:13px}
+#message{padding:12px;background:#fff2e9;border-radius:8px;margin-bottom:12px;display:none}
+@media(min-width:700px){.cards{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>⚡ FlashCart Admin</h1>
+<p>Complete Control Panel</p>
+</header>
+
+<div class="container">
+
+<div id="message"></div>
+
+<div id="loginBox" class="panel" style="display:none">
+<h2>Admin Login Required</h2>
+<p>Admin account se login karo.</p>
+<button class="action" onclick="location.href='index.html'">Login Page</button>
+</div>
+
+<div id="adminApp" style="display:none">
+
+<div class="cards">
+<div class="card"><h3>Total Users</h3><strong id="totalUsers">0</strong></div>
+<div class="card"><h3>Total Shops</h3><strong id="totalShops">0</strong></div>
+<div class="card"><h3>Total Orders</h3><strong id="totalOrders">0</strong></div>
+<div class="card"><h3>Pending Shops</h3><strong id="pendingShops">0</strong></div>
+</div>
+
+<nav>
+<button class="active" onclick="showTab('dashboard',this)">Dashboard</button>
+<button onclick="showTab('shops',this)">Shops</button>
+<button onclick="showTab('users',this)">Users</button>
+<button onclick="showTab('delivery',this)">Delivery</button>
+<button onclick="showTab('orders',this)">Orders</button>
+<button onclick="showTab('areas',this)">Areas</button>
+<button onclick="showTab('settings',this)">Settings</button>
+</nav>
+
+<section id="dashboard" class="section show">
+<div class="panel">
+<h2>Welcome Admin 👋</h2>
+<p>Yahan se FlashCart ka poora system manage kar sakte ho.</p>
+<button class="action" onclick="loadAll()">Refresh Data</button>
+</div>
+</section>
+
+<section id="shops" class="section">
+<div class="panel">
+<h2>Shop Management</h2>
+<div id="shopsList">Loading...</div>
+</div>
+</section>
+
+<section id="users" class="section">
+<div class="panel">
+<h2>User Management</h2>
+<div id="usersList">Loading...</div>
+</div>
+</section>
+
+<section id="delivery" class="section">
+<div class="panel">
+<h2>Delivery Partners</h2>
+<div id="deliveryList">Loading...</div>
+</div>
+</section>
+
+<section id="orders" class="section">
+<div class="panel">
+<h2>All Orders</h2>
+<div id="ordersList">Loading...</div>
+</div>
+</section>
+
+<section id="areas" class="section">
+<div class="panel">
+<h2>Delivery Area Management</h2>
+
+<label>Area Name</label>
+<input id="areaName" placeholder="Example: Sanchore">
+
+<label>Pincode</label>
+<input id="areaPincode" placeholder="Example: 343041">
+
+<label>Delivery Charge (₹)</label>
+<input id="areaCharge" type="number" min="0" placeholder="30">
+
+<button class="action" onclick="addArea()">Add Delivery Area</button>
+
+<div id="areasList">Loading...</div>
+</div>
+</section>
+
+<section id="settings" class="section">
+<div class="panel">
+<h2>App Settings</h2>
+
+<label>App Name</label>
+<input id="appName" value="FlashCart">
+
+<label>Support Phone</label>
+<input id="supportPhone" placeholder="Support phone number">
+
+<label>Default Delivery Charge (₹)</label>
+<input id="defaultCharge" type="number" min="0" value="30">
+
+<button class="action" onclick="saveSettings()">Save Settings</button>
+</div>
+</section>
+
+<button class="action reject" onclick="logout()">Logout</button>
+
+</div>
+</div>
+
+<script type="module">
+
+import {auth,db} from "./shared/firebase.js";
+
+import {
+ onAuthStateChanged,signOut
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+import {
+ collection,getDocs,doc,getDoc,updateDoc,
+ addDoc,setDoc,deleteDoc,serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const $ = id => document.getElementById(id);
+
+let currentUser=null;
+
+function message(text){
+ $("message").style.display="block";
+ $("message").textContent=text;
+}
+
+function escapeHTML(value){
+ return String(value ?? "").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+window.showTab=(id,button)=>{
+ document.querySelectorAll(".section").forEach(x=>x.classList.remove("show"));
+ $(id).classList.add("show");
+ document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+ button.classList.add("active");
+};
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  $("loginBox").style.display="block";
+  return;
+ }
+
+ currentUser=user;
+
+ try{
+  const userSnap=await getDoc(doc(db,"users",user.uid));
+
+  if(!userSnap.exists() || userSnap.data().role!=="admin"){
+   message("Access denied: Aapka account Admin nahi hai.");
+   $("loginBox").style.display="block";
+   return;
+  }
+
+  $("adminApp").style.display="block";
+  await loadAll();
+
+ }catch(error){
+  message("Admin verification error: "+error.message);
+ }
+});
+
+window.loadAll=async()=>{
+ try{
+  const [u,s,o,d,a,settings]=await Promise.all([
+   getDocs(collection(db,"users")),
+   getDocs(collection(db,"shops")),
+   getDocs(collection(db,"orders")),
+   getDocs(collection(db,"deliveryPartners")),
+   getDocs(collection(db,"deliveryAreas")),
+   getDoc(doc(db,"appSettings","main"))
+  ]);
+
+  $("totalUsers").textContent=u.size;
+  $("totalShops").textContent=s.size;
+  $("totalOrders").textContent=o.size;
+  $("pendingShops").textContent=s.docs.filter(x=>
+   String(x.data().status||"").toLowerCase()==="pending"
+  ).length;
+
+  renderShops(s);
+  renderUsers(u);
+  renderOrders(o);
+  renderDelivery(d);
+  renderAreas(a);
+
+  if(settings.exists()){
+   const x=settings.data();
+   $("appName").value=x.appName||"FlashCart";
+   $("supportPhone").value=x.supportPhone||"";
+   $("defaultCharge").value=x.defaultDeliveryCharge??30;
+  }
+
+ }catch(error){
+  message("Data load error: "+error.message);
+ }
+};
+
+function renderShops(snapshot){
+ $("shopsList").innerHTML=snapshot.empty?"No shops found.":
+ snapshot.docs.map(s=>{
+  const x=s.data();
+  return `<div class="item">
+   <b>${escapeHTML(x.shopName||x.name||"Unnamed Shop")}</b>
+   <p>Category: ${escapeHTML(x.category||"-")}</p>
+   <p>Area: ${escapeHTML(x.area||x.address||"-")}</p>
+   <p>Status: <span class="badge">${escapeHTML(x.status||"pending")}</span></p>
+   <p>Owner ID: ${escapeHTML(x.ownerId||"-")}</p>
+   <button class="action green" onclick="shopStatus('${s.id}','approved')">Approve</button>
+   <button class="action reject" onclick="shopStatus('${s.id}','rejected')">Reject</button>
+   <button class="action" onclick="shopStatus('${s.id}','suspended')">Suspend</button>
+  </div>`;
+ }).join("");
+}
+
+window.shopStatus=async(id,status)=>{
+ try{
+  await updateDoc(doc(db,"shops",id),{status});
+  message("Shop status updated: "+status);
+  await loadAll();
+ }catch(e){message("Shop update failed: "+e.message);}
+};
+
+function renderUsers(snapshot){
+ $("usersList").innerHTML=snapshot.empty?"No users found.":
+ snapshot.docs.map(u=>{
+  const x=u.data();
+  return `<div class="item">
+   <b>${escapeHTML(x.name||x.displayName||"User")}</b>
+   <p>Email: ${escapeHTML(x.email||"-")}</p>
+   <p>Role: ${escapeHTML(x.role||"not assigned")}</p>
+   <p>UID: ${escapeHTML(u.id)}</p>
+  </div>`;
+ }).join("");
+}
+
+function renderDelivery(snapshot){
+ $("deliveryList").innerHTML=snapshot.empty?"No delivery partners found.":
+ snapshot.docs.map(d=>{
+  const x=d.data();
+  return `<div class="item">
+   <b>${escapeHTML(x.name||x.fullName||"Delivery Partner")}</b>
+   <p>Phone: ${escapeHTML(x.phone||"-")}</p>
+   <p>Status: ${escapeHTML(x.status||"pending")}</p>
+   <p>UID: ${escapeHTML(d.id)}</p>
+   <button class="action green" onclick="deliveryStatus('${d.id}','approved')">Approve</button>
+   <button class="action reject" onclick="deliveryStatus('${d.id}','rejected')">Reject</button>
+   <button class="action" onclick="deliveryStatus('${d.id}','suspended')">Suspend</button>
+  </div>`;
+ }).join("");
+}
+
+window.deliveryStatus=async(id,status)=>{
+ try{
+  await updateDoc(doc(db,"deliveryPartners",id),{status});
+  message("Delivery partner status updated.");
+  await loadAll();
+ }catch(e){message("Delivery update failed: "+e.message);}
+};
+
+function renderOrders(snapshot){
+ $("ordersList").innerHTML=snapshot.empty?"No orders found.":
+ snapshot.docs.map(o=>{
+  const x=o.data();
+  return `<div class="item">
+   <b>Order ID: ${escapeHTML(o.id)}</b>
+   <p>Customer: ${escapeHTML(x.customerName||x.customerId||"-")}</p>
+   <p>Shop: ${escapeHTML(x.shopName||x.shopId||"-")}</p>
+   <p>Total: ₹${escapeHTML(x.total??0)}</p>
+   <p>Status: ${escapeHTML(x.orderStatus||"pending")}</p>
+   <label>Update Order Status</label>
+   <select id="order_${o.id}">
+    ${["pending","confirmed","preparing","ready","completed","cancelled"].map(v=>
+     `<option value="${v}" ${x.orderStatus===v?"selected":""}>${v}</option>`
+    ).join("")}
+   </select>
+   <button class="action" onclick="updateOrder('${o.id}')">Save Status</button>
+  </div>`;
+ }).join("");
+}
+
+window.updateOrder=async(id)=>{
+ try{
+  const status=$("order_"+id).value;
+  await updateDoc(doc(db,"orders",id),{orderStatus:status});
+  message("Order updated.");
+  await loadAll();
+ }catch(e){message("Order update failed: "+e.message);}
+};
+
+window.addArea=async()=>{
+ const name=$("areaName").value.trim();
+ const pincode=$("areaPincode").value.trim();
+ const charge=Number($("areaCharge").value);
+
+ if(!name||!pincode||!Number.isFinite(charge)||charge<0){
+  message("Area, valid pincode aur delivery charge bharo.");
+  return;
+ }
+
+ try{
+  await addDoc(collection(db,"deliveryAreas"),{
+   name,pincode,deliveryCharge:charge,active:true,
+   createdAt:serverTimestamp()
+  });
+  $("areaName").value="";
+  $("areaPincode").value="";
+  $("areaCharge").value="";
+  message("Delivery area added.");
+  await loadAll();
+ }catch(e){message("Area add failed: "+e.message);}
+};
+
+function renderAreas(snapshot){
+ $("areasList").innerHTML=snapshot.empty?"No delivery areas added.":
+ snapshot.docs.map(a=>{
+  const x=a.data();
+  return `<div class="item">
+   <b>${escapeHTML(x.name||"-")}</b>
+   <p>Pincode: ${escapeHTML(x.pincode||"-")}</p>
+   <p>Delivery Charge: ₹${escapeHTML(x.deliveryCharge??0)}</p>
+   <p>Status: ${x.active?"Active":"Inactive"}</p>
+   <button class="action" onclick="toggleArea('${a.id}',${!x.active})">${x.active?"Disable":"Enable"}</button>
+   <button class="action reject" onclick="removeArea('${a.id}')">Delete</button>
+  </div>`;
+ }).join("");
+}
+
+window.toggleArea=async(id,active)=>{
+ try{
+  await updateDoc(doc(db,"deliveryAreas",id),{active});
+  await loadAll();
+ }catch(e){message("Area update failed: "+e.message);}
+};
+
+window.removeArea=async(id)=>{
+ if(!confirm("Delete this delivery area?"))return;
+ try{
+  await deleteDoc(doc(db,"deliveryAreas",id));
+  await loadAll();
+ }catch(e){message("Area delete failed: "+e.message);}
+};
+
+window.saveSettings=async()=>{
+ try{
+  await setDoc(doc(db,"appSettings","main"),{
+   appName:$("appName").value.trim(),
+   supportPhone:$("supportPhone").value.trim(),
+   defaultDeliveryCharge:Number($("defaultCharge").value),
+   updatedAt:serverTimestamp()
+  },{merge:true});
+  message("Settings saved.");
+ }catch(e){message("Settings save failed: "+e.message);}
+};
+
+window.logout=async()=>{
+ await signOut(auth);
+ location.href="index.html";
+};
+
+</script>
+</body>
+</html>
