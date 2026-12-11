@@ -38,7 +38,7 @@ form .f{margin-bottom:10px}
 form label{display:block;font-size:12px;font-weight:600;margin-bottom:4px}
 form button{width:100%;padding:14px;font-size:15px}
 nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
-nav button{flex:1;border:0;background:none;font:inherit;font-size:11px;font-weight:600;color:var(--mut);padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button{flex:1;border:0;background:none;font:inherit;font-size:10px;font-weight:600;color:var(--mut);padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px}
 nav button i{font-style:normal;font-size:20px}
 nav button.on{color:var(--g)}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--dark);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%}
@@ -52,6 +52,7 @@ nav button.on{color:var(--g)}
 <main id="view"><p class="empty">Loading...</p></main>
 <nav id="nav">
 <button data-t="home"><i>&#128202;</i>Home</button>
+<button data-t="orders"><i>&#128230;</i>Orders</button>
 <button data-t="shops"><i>&#127978;</i>Dukaan</button>
 <button data-t="customers"><i>&#128100;</i>Customer</button>
 <button data-t="delivery"><i>&#128757;</i>Delivery</button>
@@ -93,10 +94,15 @@ async function render() {
 
 const views = {
   async home() {
-    const [users, shops] = await Promise.all([get("users"), get("shops")]);
+    const [users, shops, reqs] = await Promise.all([get("users"), get("shops"), get("salaryRequests")]);
+    const now = Date.now(), soon = shops.filter((s) => s.status === "approved" && s.planEnds && toDate(s.planEnds) < now + 3 * 864e5);
+    const pend = reqs.filter((r) => r.status === "pending");
+    const alerts = soon.length || pend.length ? `<div class="card" style="border-left:4px solid #e8590c"><b>&#128276; Dhyan dene wali baatein</b>` +
+      soon.map((s) => `<p>&#9888;&#65039; ${esc(s.shopName)}: plan ${toDate(s.planEnds) < now ? "expire ho gaya" : "jaldi expire hoga"} (${fmt(s.planEnds)})</p>`).join("") +
+      pend.map((r) => `<p>&#128176; ${esc(r.name)} ne ${esc(r.month)} ki salary (&#8377;${esc(r.amount)}) maangi hai</p><div class="acts"><button data-act="payReq" data-id="${r.id}">Salary de di</button></div>`).join("") + `</div>` : "";
     const boys = users.filter((x) => x.role === "delivery" && x.status !== "blocked");
     const sal = boys.reduce((a, x) => a + (+x.salary || 0), 0);
-    return `<h2>Dashboard</h2><div class="grid">
+    return `<h2>Dashboard</h2>${alerts}<div class="grid">
       ${stat("Active dukaan", shops.filter((x) => x.status === "approved").length)}
       ${stat("Approval pending", shops.filter((x) => x.status === "pending").length)}
       ${stat("Customers", users.filter((x) => x.role === "customer").length)}
@@ -105,13 +111,34 @@ const views = {
     </div>`;
   },
 
+  async orders() {
+    const [o, users] = await Promise.all([get("orders"), get("users")]);
+    const U = Object.fromEntries(users.map((u) => [u.id, u]));
+    const L = { placed: "Order mila", accepted: "Dukaan ne accept kiya", ready: "Packing ho gayi", picked: "Raste mein", delivered: "Deliver ho gaya", cancelled: "Cancel" };
+    o.sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
+    if (!o.length) return `<h2>Orders</h2><p class="empty">Abhi koi order nahi hai.</p>`;
+    return `<h2>Saare orders (${o.length})</h2>` + o.map((x) => {
+      const c = U[x.customerId] || {}, d = U[x.deliveryId];
+      return `<div class="card"><div class="row"><b>#${esc(x.id.slice(0, 6).toUpperCase())}</b>${tag(x.status === "delivered" ? "approved" : x.status === "cancelled" ? "blocked" : "pending")}</div>
+      <p><b>${esc(L[x.status] || x.status)}</b> &bull; ${toDate(x.createdAt) ? toDate(x.createdAt).toLocaleString("en-IN") : "-"}</p>
+      <p>&#128100; Customer: ${esc(x.customerName)} &bull; ${esc(x.customerPhone)} &bull; ${esc(c.email)}</p>
+      <p>&#128205; ${esc(x.address)}${x.area ? " (" + esc(x.area) + ")" : ""}</p>
+      <p>&#127978; Dukaan: ${esc(x.shopName)}</p>
+      <p>&#128757; Delivery boy: ${d ? esc(d.name) + " &bull; " + esc(d.phone) : "abhi koi nahi"}</p>
+      <p>${(x.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ")}</p>
+      <p><b>Saamaan &#8377;${esc(x.itemsTotal)} + Delivery &#8377;${esc(x.deliveryCharge)} = &#8377;${esc(x.total)}</b> (${esc(x.payment || "cod")})</p></div>`;
+    }).join("");
+  },
+
   async shops() {
-    const l = await get("shops");
+    const [l, users] = await Promise.all([get("shops"), get("users")]);
+    const U = Object.fromEntries(users.map((u) => [u.id, u]));
     if (!l.length) return `<h2>Dukaanein</h2><p class="empty">Abhi koi dukaan nahi hai.</p>`;
     return `<h2>Dukaanein</h2>` + l.map((s) => {
       const end = toDate(s.planEnds), exp = end && end < new Date();
       return `<div class="card"><div class="row"><b>${esc(s.shopName)}</b>${tag(s.status)}</div>
       <p>${esc(s.category)} &bull; ${esc(s.address)}</p>
+      <p>&#128100; Owner: ${esc(U[s.id]?.name)} &bull; ${esc(U[s.id]?.phone)}<br>&#9993;&#65039; Login email: ${esc(U[s.id]?.email)}</p>
       <p>Plan: ${esc(s.plan || "-")} &bull; Khatam: ${fmt(s.planEnds)}${exp ? " <b style='color:#c62828'>(expire)</b>" : ""}</p>
       <div class="acts">
         ${s.status === "blocked" ? `<button data-act="unblockShop" data-id="${s.id}">Unblock</button>` : `
@@ -181,6 +208,12 @@ const actions = {
   async reject(id) { await updateDoc(doc(db, "shops", id), { status: "rejected" }); await updateDoc(doc(db, "users", id), { status: "rejected" }); },
   async blockShop(id) { await updateDoc(doc(db, "shops", id), { status: "blocked" }); await updateDoc(doc(db, "users", id), { status: "blocked" }); },
   async unblockShop(id) { await updateDoc(doc(db, "shops", id), { status: "approved" }); await updateDoc(doc(db, "users", id), { status: "active" }); },
+  async payReq(id) {
+    const r = (await getDoc(doc(db, "salaryRequests", id))).data();
+    if (!confirm(r.name + " ko salary de di?")) return;
+    await setDoc(doc(db, "salaries", id), { uid: r.uid, month: r.month, amount: +r.amount, paidAt: serverTimestamp() });
+    await updateDoc(doc(db, "salaryRequests", id), { status: "paid" });
+  },
   async toggleUser(id, el) { await updateDoc(doc(db, "users", id), { status: el.dataset.s === "blocked" ? "active" : "blocked" }); },
   async paySalary(id, el) {
     if (!confirm("Is mahine ki salary de di, pakka?")) return;
