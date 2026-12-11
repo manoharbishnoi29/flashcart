@@ -65,6 +65,7 @@ import { auth, db } from "../shared/firebase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { collection, getDocs, query, where, doc, getDoc, addDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
+import { openTrack, loadLeaflet } from "../shared/track.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "show"; setTimeout(() => (e.className = ""), 2800); };
@@ -94,6 +95,29 @@ onAuthStateChanged(auth, async (u) => {
 $("#out").onclick = async () => { await signOut(auth); location.href = "login.html"; };
 $("#nav").onclick = (e) => { const b = e.target.closest("button"); if (b) { tab = b.dataset.t; curShop = null; render(); } };
 
+let pick = null, pmap, pmark, autoTried = false;
+async function initPicker() {
+  if (!$("#pmap")) return;
+  let L;
+  try { L = await loadLeaflet(); } catch (e) { return toast("Map load nahi hua, internet check karo"); }
+  if (!$("#pmap")) return;
+  pmap = L.map("pmap").setView(pick ? [pick.lat, pick.lng] : [22.5, 79], pick ? 17 : 5);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(pmap);
+  pmark = null;
+  const set = (lat, lng, zoom) => {
+    pick = { lat, lng };
+    if (pmark) pmark.setLatLng([lat, lng]);
+    else { pmark = L.marker([lat, lng], { draggable: true }).addTo(pmap); pmark.on("dragend", () => { const p = pmark.getLatLng(); pick = { lat: p.lat, lng: p.lng }; }); }
+    if (zoom) pmap.setView([lat, lng], zoom);
+    $("#ploc").textContent = "\u2713 Location chun li gayi. Pin ko drag karke sahi jagah laga sakte ho.";
+  };
+  if (pick) set(pick.lat, pick.lng);
+  pmap.on("click", (e) => set(e.latlng.lat, e.latlng.lng));
+  const gps = () => navigator.geolocation.getCurrentPosition((p) => set(p.coords.latitude, p.coords.longitude, 17), () => toast("GPS permission do, ya map par tap karke pin lagao"), { enableHighAccuracy: true, timeout: 15000 });
+  $("#pgps").onclick = gps;
+  if (!pick && !autoTried) { autoTried = true; gps(); }
+}
+
 async function render() {
   const y = scrollY;
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
@@ -101,6 +125,7 @@ async function render() {
   try { $("#view").innerHTML = await views[curShop ? "shop" : tab](); }
   catch (e) { $("#view").innerHTML = `<p class="empty">Error: ${esc(e.code || e.message)}</p>`; }
   scrollTo(0, y);
+  if (tab === "cart" && !curShop && count()) initPicker();
 }
 
 const stepper = (p) => {
@@ -134,7 +159,9 @@ const views = {
       `<div class="card sum"><div><span>Saamaan ka total</span><span>&#8377;${s}</span></div><div><span>Delivery charge</span><span>&#8377;${dc}</span></div><div class="t"><span>Kul dena hai</span><span>&#8377;${s + dc}</span></div></div>
       <div class="card"><form data-form="order">
         ${areas.length ? `<div class="f"><label>Aapka area</label><select name="area" required><option value="">Area chuno</option>${areas.map((a) => `<option>${esc(a.name)}</option>`).join("")}</select></div>` : ""}
-        <div class="f"><label>Poora pata</label><textarea name="address" placeholder="Ghar number, gali, landmark" required></textarea></div>
+        <div class="f"><label>Delivery location (map par pin lagao) *</label><div id="pmap" style="height:240px;border-radius:12px;z-index:0"></div>
+          <button type="button" id="pgps" class="add" style="margin-top:8px;width:100%">&#128205; Meri abhi ki location lo (GPS)</button><p id="ploc" style="margin-top:6px">Map par tap karke apne ghar ki jagah chuno.</p></div>
+        <div class="f"><label>Ghar number / landmark</label><textarea name="address" placeholder="Ghar number, gali, landmark" required></textarea></div>
         <p>Payment: Cash on delivery (saamaan lete waqt dena)</p>
         <button class="big">Order karo &bull; &#8377;${s + dc}</button></form></div>`;
   },
@@ -148,7 +175,7 @@ const views = {
     return `<h2>Mere orders</h2>` + l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag ${esc(o.status)}">${esc(LABEL[o.status] || o.status)}</span></div>
       <p>#${esc(o.id.slice(0, 6).toUpperCase())} &bull; ${esc(toDate(o.createdAt)?.toLocaleDateString("en-IN"))}</p>
       <p>${(o.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ")}</p>
-      <p><b>Kul: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p>${canC(o) ? `<div class="row" style="margin-top:8px"><button class="add" style="color:#c62828;border-color:#c62828" data-act="cancel" data-id="${o.id}">Order cancel karo</button><p>(sirf 1 minute ke andar)</p></div>` : ""}</div>`).join("");
+      <p><b>Kul: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p>${["accepted", "ready", "picked"].includes(o.status) ? `<div style="margin-top:8px"><button class="add" data-act="track" data-id="${o.id}">&#128506; Live track karo</button></div>` : ""}${canC(o) ? `<div class="row" style="margin-top:8px"><button class="add" style="color:#c62828;border-color:#c62828" data-act="cancel" data-id="${o.id}">Order cancel karo</button><p>(sirf 1 minute ke andar)</p></div>` : ""}</div>`).join("");
   }
 };
 
@@ -159,6 +186,7 @@ const actions = {
     scrollTo(0, 0);
   },
   back() { curShop = null; },
+  track(id) { openTrack(id); },
   async cancel(id) {
     if (!confirm("Order cancel karna hai?")) return;
     try { await updateDoc(doc(db, "orders", id), { status: "cancelled" }); }
@@ -194,7 +222,10 @@ document.addEventListener("submit", async (e) => {
   btn.disabled = true;
   try {
     const dc = +cfg.deliveryCharge || 0, s = sub();
+    if (!pick) throw { message: "Pehle map par delivery location chuno" };
+    const sh = (shopsCache || []).find((x) => x.id === cart.shopId);
     await addDoc(collection(db, "orders"), {
+      lat: pick.lat, lng: pick.lng, shopLat: sh?.lat ?? null, shopLng: sh?.lng ?? null,
       customerId: uid, customerName: me.name, customerPhone: me.phone,
       shopId: cart.shopId, shopName: cart.shopName,
       items: Object.values(cart.items).map((i) => ({ name: i.name, price: i.price, qty: i.qty })),
