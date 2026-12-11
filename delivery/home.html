@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c6ee8">
+<title>Delivery | FlashCart</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#121a26;--mut:#6a7585;--line:#e2e7ee;--bg:#f3f6fa;--a:#1c6ee8;--g:#0c831f;--r:#c62828}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:84px}
+header{background:var(--a);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px}
+.bolt{width:28px;height:28px;border-radius:8px;background:#ffd93d;color:var(--ink);display:grid;place-items:center}
+header button{background:#ffffff33;color:#fff;border:0;border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;font-weight:600}
+main{max-width:560px;margin:0 auto;padding:16px}
+h2{font-size:20px;margin-bottom:12px}
+.card{background:#fff;border-radius:16px;padding:14px;margin-bottom:10px}
+.card p{font-size:13px;color:var(--mut);margin-top:4px;line-height:1.5}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tag{font-size:11px;font-weight:700;padding:4px 9px;border-radius:99px;background:#e8f0fd;color:var(--a);text-transform:uppercase}
+.tag.delivered{background:#e7f5ea;color:var(--g)}
+.cash{background:#fff7e0;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13px;line-height:1.55}
+.cash b{font-size:15px}
+.acts{display:flex;gap:8px;margin-top:12px}
+.acts button,.acts a{flex:1;text-align:center;text-decoration:none;border:0;border-radius:12px;padding:13px;font:inherit;font-size:14px;font-weight:800;background:var(--a);color:#fff}
+.acts .alt{background:#e8f0fd;color:var(--a)}
+.acts .ok{background:var(--g)}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.stat div{background:#fff;border-radius:16px;padding:16px}
+.stat b{display:block;font-size:26px;font-weight:800}
+.stat span{font-size:13px;color:var(--mut)}
+.ref{width:100%;border:0;background:#e8f0fd;color:var(--a);font:inherit;font-weight:700;padding:11px;border-radius:12px;margin-bottom:12px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;border:0;background:none;font:inherit;font-size:11px;font-weight:600;color:var(--mut);padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button i{font-style:normal;font-size:20px}
+nav button.on{color:var(--a)}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%}
+#toast.show{opacity:1}
+.empty{text-align:center;color:var(--mut);padding:30px 0;font-size:14px}
+</style>
+</head>
+<body>
+<header><div class="brand"><span class="bolt">&#9889;</span><span id="hn">Delivery</span></div><button id="out">Logout</button></header>
+<main id="view"><p class="empty">Loading...</p></main>
+<nav id="nav">
+<button data-t="new"><i>&#128276;</i>Naye orders</button>
+<button data-t="mine"><i>&#128757;</i>Meri deliveries</button>
+<button data-t="done"><i>&#9989;</i>Ho gayi</button>
+</nav>
+<div id="toast"></div>
+
+<script type="module">
+import { auth, db } from "../shared/firebase.js";
+import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { collection, getDocs, query, where, doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "show"; setTimeout(() => (e.className = ""), 2800); };
+const toDate = (d) => (d ? (d.toDate ? d.toDate() : new Date(d)) : null);
+const list = async (q) => (await getDocs(q)).docs.map((d) => ({ id: d.id, ...d.data() }));
+const O = (f, v) => query(collection(db, "orders"), where(f, "==", v));
+let uid, tab = "new";
+
+onAuthStateChanged(auth, async (u) => {
+  if (!u) return (location.href = "login.html");
+  uid = u.uid;
+  const s = await getDoc(doc(db, "users", uid));
+  if (!s.exists() || s.data().role !== "delivery" || s.data().status !== "active") { await signOut(auth); return (location.href = "login.html"); }
+  $("#hn").textContent = s.data().name;
+  render();
+  setInterval(() => { if (tab === "new" && !document.hidden) render(); }, 30000);
+});
+$("#out").onclick = async () => { await signOut(auth); location.href = "login.html"; };
+$("#nav").onclick = (e) => { const b = e.target.closest("button"); if (b) { tab = b.dataset.t; render(); } };
+
+async function render() {
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
+  try { $("#view").innerHTML = await views[tab](); }
+  catch (e) { $("#view").innerHTML = `<p class="empty">Error: ${esc(e.code || e.message)}</p>`; }
+}
+
+const items = (o) => (o.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ");
+const cash = (o) => `<div class="cash">Customer se lena hai: <b>&#8377;${esc(o.total)}</b><br>Dukaan ko dena hai: &#8377;${esc(o.itemsTotal)} &bull; Delivery charge: &#8377;${esc(o.deliveryCharge)}</div>`;
+
+const views = {
+  async new() {
+    const l = (await list(O("status", "ready"))).filter((o) => !o.deliveryId);
+    return `<h2>Naye orders</h2><button class="ref" data-act="refresh">&#8635; Refresh karo</button>` +
+      (l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag">Ready</span></div>
+        <p>&#128205; Deliver karna hai: ${esc(o.address)}${o.area ? " (" + esc(o.area) + ")" : ""}</p><p>${items(o)}</p>${cash(o)}
+        <div class="acts"><button data-act="pick" data-id="${o.id}">Saamaan uthaya</button></div></div>`).join("") || `<p class="empty">Abhi koi naya order nahi hai.</p>`);
+  },
+
+  async mine() {
+    const l = (await list(O("deliveryId", uid))).filter((o) => o.status === "picked");
+    return `<h2>Meri deliveries</h2>` +
+      (l.map((o) => `<div class="card"><div class="row"><b>${esc(o.customerName)}</b><span class="tag">Raste mein</span></div>
+        <p>&#128205; ${esc(o.address)}${o.area ? " (" + esc(o.area) + ")" : ""}</p><p>Dukaan: ${esc(o.shopName)} &bull; ${items(o)}</p>${cash(o)}
+        <div class="acts"><a class="alt" href="tel:${esc(o.customerPhone)}">&#128222; Call karo</a>
+        <a class="alt" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.address + " " + (o.area || ""))}">&#128506; Map</a></div>
+        <div class="acts"><button class="ok" data-act="deliver" data-id="${o.id}">Deliver ho gaya, paisa le liya</button></div></div>`).join("") || `<p class="empty">Abhi koi delivery chal nahi rahi.</p>`);
+  },
+
+  async done() {
+    const l = (await list(O("deliveryId", uid))).filter((o) => o.status === "delivered")
+      .sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
+    const m = new Date().toISOString().slice(0, 7);
+    const thisM = l.filter((o) => toDate(o.createdAt)?.toISOString().slice(0, 7) === m).length;
+    return `<h2>Ho gayi deliveries</h2><div class="stat"><div><b>${thisM}</b><span>Is mahine</span></div><div><b>${l.length}</b><span>Ab tak kul</span></div></div>` +
+      (l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag delivered">Delivered</span></div>
+        <p>${esc(toDate(o.createdAt)?.toLocaleDateString("en-IN"))} &bull; ${esc(o.address)}</p></div>`).join("") || `<p class="empty">Abhi koi delivery poori nahi hui.</p>`);
+  }
+};
+
+const actions = {
+  refresh() {},
+  async pick(id) { await updateDoc(doc(db, "orders", id), { deliveryId: uid, status: "picked" }); tab = "mine"; },
+  async deliver(id) {
+    if (!confirm("Customer se paisa le liya aur saamaan de diya?")) return;
+    await updateDoc(doc(db, "orders", id), { status: "delivered" });
+  }
+};
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  b.disabled = true;
+  try { await actions[b.dataset.act](b.dataset.id); if (b.dataset.act !== "refresh") toast("Ho gaya"); }
+  catch (err) { toast(err.code === "permission-denied" ? "Ye order kisi aur ne le liya" : "Error: " + (err.code || err.message)); }
+  render();
+});
+</script>
+</body>
+</html>
