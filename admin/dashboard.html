@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f2937">
+<title>Admin | FlashCart</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14201a;--mut:#6b7770;--line:#e3e8e4;--bg:#f4f6f3;--dark:#1f2937;--g:#0c831f;--o:#e8590c;--r:#c62828}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:84px}
+header{background:var(--dark);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:19px}
+.brand small{font-weight:600;opacity:.7;font-size:12px}
+.bolt{width:28px;height:28px;border-radius:8px;background:#ffd93d;color:var(--ink);display:grid;place-items:center}
+header button{background:#ffffff22;color:#fff;border:0;border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;font-weight:600}
+main{max-width:560px;margin:0 auto;padding:16px}
+h2{font-size:20px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#fff;border-radius:16px;padding:16px}
+.stat b{display:block;font-size:26px;font-weight:800}
+.stat span{font-size:13px;color:var(--mut)}
+.card{background:#fff;border-radius:16px;padding:14px;margin-bottom:10px}
+.card p{font-size:13px;color:var(--mut);margin-top:4px;line-height:1.4}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tag{font-size:11px;font-weight:700;padding:4px 9px;border-radius:99px;background:#eee;text-transform:uppercase}
+.tag.approved,.tag.active{background:#e7f5ea;color:var(--g)}
+.tag.pending{background:#fff3e0;color:var(--o)}
+.tag.rejected,.tag.blocked{background:#fdecea;color:var(--r)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button.b,.acts button{border:0;border-radius:10px;padding:10px 14px;font:inherit;font-size:13px;font-weight:700;background:var(--g);color:#fff}
+.acts button.alt{background:#eef1ee;color:var(--ink)}
+.acts button.red{background:#fdecea;color:var(--r)}
+input,select{font:inherit;font-size:15px;padding:12px;border:1.5px solid var(--line);border-radius:12px;width:100%;background:#fff}
+.acts select{width:auto;padding:9px;font-size:13px}
+form .f{margin-bottom:10px}
+form label{display:block;font-size:12px;font-weight:600;margin-bottom:4px}
+form button{width:100%;padding:14px;font-size:15px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;border:0;background:none;font:inherit;font-size:11px;font-weight:600;color:var(--mut);padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button i{font-style:normal;font-size:20px}
+nav button.on{color:var(--g)}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--dark);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%}
+#toast.show{opacity:1}
+.empty{text-align:center;color:var(--mut);padding:30px 0;font-size:14px}
+.sec{margin:18px 0 8px;font-size:15px;font-weight:800}
+</style>
+</head>
+<body>
+<header><div class="brand"><span class="bolt">&#9889;</span>FlashCart <small>Admin</small></div><button id="out">Logout</button></header>
+<main id="view"><p class="empty">Loading...</p></main>
+<nav id="nav">
+<button data-t="home"><i>&#128202;</i>Home</button>
+<button data-t="shops"><i>&#127978;</i>Dukaan</button>
+<button data-t="customers"><i>&#128100;</i>Customer</button>
+<button data-t="delivery"><i>&#128757;</i>Delivery</button>
+<button data-t="settings"><i>&#9881;&#65039;</i>Settings</button>
+</nav>
+<div id="toast"></div>
+
+<script type="module">
+import { auth, db } from "../shared/firebase.js";
+import { onAuthStateChanged, signOut, getAuth, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { collection, getDocs, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "show"; setTimeout(() => (e.className = ""), 2800); };
+const monthKey = () => new Date().toISOString().slice(0, 7);
+const toDate = (d) => (d ? (d.toDate ? d.toDate() : new Date(d)) : null);
+const fmt = (d) => (toDate(d) ? toDate(d).toLocaleDateString("en-IN") : "-");
+const get = async (n) => (await getDocs(collection(db, n))).docs.map((d) => ({ id: d.id, ...d.data() }));
+const tag = (s) => `<span class="tag ${esc(s)}">${esc(s)}</span>`;
+const stat = (l, v) => `<div class="stat"><b>${esc(v)}</b><span>${l}</span></div>`;
+let tab = "home";
+
+onAuthStateChanged(auth, async (u) => {
+  if (!u) return (location.href = "login.html");
+  const s = await getDoc(doc(db, "users", u.uid));
+  if (!s.exists() || s.data().role !== "admin") { await signOut(auth); return (location.href = "login.html"); }
+  render();
+});
+$("#out").onclick = async () => { await signOut(auth); location.href = "login.html"; };
+$("#nav").onclick = (e) => { const b = e.target.closest("button"); if (b) { tab = b.dataset.t; render(); } };
+
+async function render() {
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
+  try { $("#view").innerHTML = await views[tab](); }
+  catch (e) { $("#view").innerHTML = `<p class="empty">Error: ${esc(e.code || e.message)}</p>`; }
+}
+
+const views = {
+  async home() {
+    const [users, shops] = await Promise.all([get("users"), get("shops")]);
+    const boys = users.filter((x) => x.role === "delivery" && x.status !== "blocked");
+    const sal = boys.reduce((a, x) => a + (+x.salary || 0), 0);
+    return `<h2>Dashboard</h2><div class="grid">
+      ${stat("Active dukaan", shops.filter((x) => x.status === "approved").length)}
+      ${stat("Approval pending", shops.filter((x) => x.status === "pending").length)}
+      ${stat("Customers", users.filter((x) => x.role === "customer").length)}
+      ${stat("Delivery boys", boys.length)}
+      ${stat("Mahine ki total salary", "&#8377;" + sal)}
+    </div>`;
+  },
+
+  async shops() {
+    const l = await get("shops");
+    if (!l.length) return `<h2>Dukaanein</h2><p class="empty">Abhi koi dukaan nahi hai.</p>`;
+    return `<h2>Dukaanein</h2>` + l.map((s) => {
+      const end = toDate(s.planEnds), exp = end && end < new Date();
+      return `<div class="card"><div class="row"><b>${esc(s.shopName)}</b>${tag(s.status)}</div>
+      <p>${esc(s.category)} &bull; ${esc(s.address)}</p>
+      <p>Plan: ${esc(s.plan || "-")} &bull; Khatam: ${fmt(s.planEnds)}${exp ? " <b style='color:#c62828'>(expire)</b>" : ""}</p>
+      <div class="acts">
+        ${s.status === "blocked" ? `<button data-act="unblockShop" data-id="${s.id}">Unblock</button>` : `
+        <select id="p-${s.id}"><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select>
+        <button data-act="approve" data-id="${s.id}">${s.status === "approved" ? "Renew" : "Approve"}</button>
+        ${s.status === "pending" ? `<button class="alt red" data-act="reject" data-id="${s.id}">Reject</button>` : ""}
+        ${s.status === "approved" ? `<button class="alt red" data-act="blockShop" data-id="${s.id}">Block</button>` : ""}`}
+      </div></div>`;
+    }).join("");
+  },
+
+  async customers() {
+    const l = (await get("users")).filter((x) => x.role === "customer");
+    if (!l.length) return `<h2>Customers</h2><p class="empty">Abhi koi customer nahi hai.</p>`;
+    return `<h2>Customers (${l.length})</h2>` + l.map((u) => `<div class="card"><div class="row"><b>${esc(u.name)}</b>${tag(u.status)}</div>
+      <p>${esc(u.phone)} &bull; ${esc(u.email)}</p>
+      <div class="acts"><button class="${u.status === "blocked" ? "" : "alt red"}" data-act="toggleUser" data-id="${u.id}" data-s="${u.status}">${u.status === "blocked" ? "Unblock" : "Block"}</button></div></div>`).join("");
+  },
+
+  async delivery() {
+    const [users, paid] = await Promise.all([get("users"), get("salaries")]);
+    const l = users.filter((x) => x.role === "delivery");
+    const paidSet = new Set(paid.map((p) => p.id));
+    return `<h2>Delivery boy</h2>
+    <div class="card"><form data-form="addBoy">
+      <div class="f"><label>Naam</label><input name="name" required></div>
+      <div class="f"><label>Mobile</label><input name="phone" inputmode="numeric" maxlength="10" required></div>
+      <div class="f"><label>Email (login ke liye)</label><input name="email" type="email" required></div>
+      <div class="f"><label>Password (kam se kam 6 akshar)</label><input name="password" minlength="6" required></div>
+      <div class="f"><label>Mahine ki salary (&#8377;)</label><input name="salary" type="number" min="0" required></div>
+      <button class="b">Delivery boy banao</button></form></div>
+    <div class="sec">Saare delivery boy (${l.length})</div>` +
+    (l.map((u) => `<div class="card"><div class="row"><b>${esc(u.name)}</b>${tag(u.status)}</div>
+      <p>${esc(u.phone)} &bull; ${esc(u.email)}</p><p>Salary: &#8377;${esc(u.salary)} / mahina</p>
+      <div class="acts">
+        ${paidSet.has(u.id + "_" + monthKey()) ? `<button class="alt" disabled>Is mahine ki salary de di &#10003;</button>` : `<button data-act="paySalary" data-id="${u.id}" data-amt="${esc(u.salary)}">Salary di (${monthKey()})</button>`}
+        <button class="${u.status === "blocked" ? "" : "alt red"}" data-act="toggleUser" data-id="${u.id}" data-s="${u.status}">${u.status === "blocked" ? "Unblock" : "Block"}</button>
+      </div></div>`).join("") || `<p class="empty">Abhi koi delivery boy nahi hai.</p>`);
+  },
+
+  async settings() {
+    const [cfgSnap, areas] = await Promise.all([getDoc(doc(db, "settings", "config")), get("areas")]);
+    const c = cfgSnap.exists() ? cfgSnap.data() : {};
+    return `<h2>Settings</h2>
+    <div class="card"><form data-form="cfg">
+      <div class="f"><label>Delivery charge (&#8377; per order)</label><input name="deliveryCharge" type="number" min="0" value="${esc(c.deliveryCharge ?? "")}" required></div>
+      <div class="f"><label>Dukaan ki monthly fee (&#8377;)</label><input name="monthlyFee" type="number" min="0" value="${esc(c.monthlyFee ?? "")}" required></div>
+      <div class="f"><label>Dukaan ki yearly fee (&#8377;)</label><input name="yearlyFee" type="number" min="0" value="${esc(c.yearlyFee ?? "")}" required></div>
+      <button class="b">Save karo</button></form></div>
+    <div class="sec">Delivery area</div>
+    <div class="card"><form data-form="area"><div class="f"><label>Naya area / pincode</label><input name="name" required></div><button class="b">Area jodo</button></form></div>` +
+    (areas.map((a) => `<div class="card"><div class="row"><b>${esc(a.name)}</b>${tag(a.active ? "active" : "blocked")}</div>
+      <div class="acts"><button class="alt" data-act="toggleArea" data-id="${a.id}" data-s="${a.active}">${a.active ? "Band karo" : "Chalu karo"}</button><button class="alt red" data-act="delArea" data-id="${a.id}">Delete</button></div></div>`).join("") || `<p class="empty">Abhi koi area nahi hai.</p>`);
+  }
+};
+
+const days = (n) => 864e5 * n;
+const actions = {
+  async approve(id) {
+    const plan = $("#p-" + id).value;
+    const s = (await getDoc(doc(db, "shops", id))).data();
+    const cur = toDate(s.planEnds);
+    const base = s.status === "approved" && cur && cur > new Date() ? cur : new Date();
+    await updateDoc(doc(db, "shops", id), { status: "approved", plan, planEnds: new Date(+base + days(plan === "yearly" ? 365 : 30)) });
+    await updateDoc(doc(db, "users", id), { status: "active" });
+  },
+  async reject(id) { await updateDoc(doc(db, "shops", id), { status: "rejected" }); await updateDoc(doc(db, "users", id), { status: "rejected" }); },
+  async blockShop(id) { await updateDoc(doc(db, "shops", id), { status: "blocked" }); await updateDoc(doc(db, "users", id), { status: "blocked" }); },
+  async unblockShop(id) { await updateDoc(doc(db, "shops", id), { status: "approved" }); await updateDoc(doc(db, "users", id), { status: "active" }); },
+  async toggleUser(id, el) { await updateDoc(doc(db, "users", id), { status: el.dataset.s === "blocked" ? "active" : "blocked" }); },
+  async paySalary(id, el) {
+    if (!confirm("Is mahine ki salary de di, pakka?")) return;
+    await setDoc(doc(db, "salaries", id + "_" + monthKey()), { uid: id, month: monthKey(), amount: +el.dataset.amt, paidAt: serverTimestamp() });
+  },
+  async toggleArea(id, el) { await updateDoc(doc(db, "areas", id), { active: el.dataset.s !== "true" }); },
+  async delArea(id) { if (confirm("Area delete karna hai?")) await deleteDoc(doc(db, "areas", id)); }
+};
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  b.disabled = true;
+  try { await actions[b.dataset.act](b.dataset.id, b); toast("Ho gaya"); }
+  catch (err) { toast("Error: " + (err.code || err.message)); }
+  render();
+});
+
+const forms = {
+  async cfg(f) {
+    await setDoc(doc(db, "settings", "config"), { deliveryCharge: +f.deliveryCharge.value, monthlyFee: +f.monthlyFee.value, yearlyFee: +f.yearlyFee.value }, { merge: true });
+  },
+  async area(f) { await addDoc(collection(db, "areas"), { name: f.name.value.trim(), active: true }); },
+  async addBoy(f) {
+    if (!/^[6-9]\d{9}$/.test(f.phone.value.trim())) throw { message: "10 digit ka sahi mobile number daalo" };
+    const app2 = initializeApp(auth.app.options, "sec" + Date.now());
+    try {
+      const c = await createUserWithEmailAndPassword(getAuth(app2), f.email.value.trim(), f.password.value);
+      await setDoc(doc(db, "users", c.user.uid), {
+        name: f.name.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(),
+        role: "delivery", status: "active", salary: +f.salary.value, createdAt: serverTimestamp()
+      });
+    } finally { await deleteApp(app2); }
+  }
+};
+
+document.addEventListener("submit", async (e) => {
+  const f = e.target.closest("[data-form]");
+  if (!f) return;
+  e.preventDefault();
+  const btn = f.querySelector("button");
+  btn.disabled = true;
+  try { await forms[f.dataset.form](f); toast("Save ho gaya"); render(); }
+  catch (err) { toast("Error: " + (err.code || err.message)); btn.disabled = false; }
+});
+</script>
+</body>
+</html>
