@@ -63,6 +63,7 @@ import { auth, db } from "../shared/firebase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { collection, getDocs, query, where, doc, getDoc, updateDoc, addDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
+import { openTrack } from "../shared/track.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "show"; setTimeout(() => (e.className = ""), 2800); };
@@ -106,7 +107,7 @@ const views = {
       <p>${esc(fmt(o.createdAt))} &bull; ${esc(o.customerName || "Customer")}</p>
       <div class="items">${(o.items || []).map((i) => `<div><span>${esc(i.name)} &times; ${esc(i.qty)}</span><span>&#8377;${esc(i.price * i.qty)}</span></div>`).join("")}
       <div class="tot row"><span>Aapka paisa (products)</span><span>&#8377;${esc(o.itemsTotal)}</span></div></div>
-      <div class="acts">${(NEXT[o.status] || []).map(([s, t, c]) => `<button class="${c || ""}" data-act="status" data-id="${o.id}" data-s="${s}">${t}</button>`).join("")}</div></div>`).join("");
+      <div class="acts">${o.status === "picked" ? `<button class="alt" data-act="track" data-id="${o.id}">&#128506; Delivery boy kahan hai</button>` : ""}${(NEXT[o.status] || []).map(([s, t, c]) => `<button class="${c || ""}" data-act="status" data-id="${o.id}" data-s="${s}">${t}</button>`).join("")}</div></div>`).join("");
   },
 
   async products() {
@@ -134,12 +135,20 @@ const views = {
     <div class="card"><div class="row"><b>${esc(shop.shopName)}</b>${tag(shop.status)}</div>
       <p>${esc(shop.category)} &bull; ${esc(shop.address)}</p>
       <p>Plan: ${esc(shop.plan || "-")} &bull; Khatam hone ki date: ${fmt(shop.planEnds)}${shop.planEnds && !ok && shop.status === "approved" ? " <b style='color:#c62828'>(expire ho gaya)</b>" : ""}</p>
+      <p>&#128205; Dukaan ki location: ${shop.lat ? "set hai &#10003;" : "<b style='color:#c62828'>abhi set nahi hai</b>"}</p><div class="acts"><button class="alt" data-act="setLoc">Dukaan par khade ho kar location set karo</button></div>
       ${ok ? `<div class="acts"><button data-act="open" data-s="${shop.isOpen !== false}">${shop.isOpen !== false ? "Dukaan abhi KHULI hai (band karo)" : "Dukaan abhi BAND hai (kholo)"}</button></div>` : `<p>Plan renew karne ke liye Admin se sampark karo.</p>`}
     </div>`;
   }
 };
 
 const actions = {
+  track(id) { openTrack(id); },
+  setLoc() {
+    return new Promise((ok, no) => navigator.geolocation.getCurrentPosition(async (p) => {
+      try { await updateDoc(doc(db, "shops", uid), { lat: p.coords.latitude, lng: p.coords.longitude }); shop.lat = p.coords.latitude; shop.lng = p.coords.longitude; ok(); }
+      catch (e) { no(e); }
+    }, () => no({ message: "GPS permission do" }), { enableHighAccuracy: true, timeout: 15000 }));
+  },
   async status(id, el) { await updateDoc(doc(db, "orders", id), { status: el.dataset.s }); },
   async stock(id, el) { await updateDoc(doc(db, "products", id), { inStock: el.dataset.s !== "true" }); },
   async price(id, el) {
