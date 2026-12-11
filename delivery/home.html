@@ -63,6 +63,15 @@ const toDate = (d) => (d ? (d.toDate ? d.toDate() : new Date(d)) : null);
 const list = async (q) => (await getDocs(q)).docs.map((d) => ({ id: d.id, ...d.data() }));
 const O = (f, v) => query(collection(db, "orders"), where(f, "==", v));
 let uid, me, tab = "new";
+const active = new Set(); let last = null;
+function gps() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.watchPosition((p) => (last = p.coords), () => toast("Location permission do, warna customer ko live location nahi dikhegi"), { enableHighAccuracy: true, maximumAge: 5000 });
+  setInterval(() => {
+    if (!last) return;
+    active.forEach((id) => updateDoc(doc(db, "orders", id), { riderLat: last.latitude, riderLng: last.longitude, riderAt: serverTimestamp(), riderName: me.name }).catch(() => {}));
+  }, 15000);
+}
 
 onAuthStateChanged(auth, async (u) => {
   if (!u) return (location.href = "login.html");
@@ -70,6 +79,8 @@ onAuthStateChanged(auth, async (u) => {
   const s = await getDoc(doc(db, "users", uid));
   if (!s.exists() || s.data().role !== "delivery" || s.data().status !== "active") { await signOut(auth); return (location.href = "login.html"); }
   me = s.data(); $("#hn").textContent = me.name;
+  gps();
+  (await list(O("deliveryId", uid))).filter((o) => o.status === "picked").forEach((o) => active.add(o.id));
   render();
   setInterval(() => { if (tab === "new" && !document.hidden) render(); }, 30000);
 });
@@ -91,7 +102,7 @@ const views = {
     return `<h2>Naye orders</h2><button class="ref" data-act="refresh">&#8635; Refresh karo</button>` +
       (l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag">Ready</span></div>
         <p>&#128205; Deliver karna hai: ${esc(o.address)}${o.area ? " (" + esc(o.area) + ")" : ""}</p><p>${items(o)}</p>${cash(o)}
-        <div class="acts"><button data-act="pick" data-id="${o.id}">Saamaan uthaya</button></div></div>`).join("") || `<p class="empty">Abhi koi naya order nahi hai.</p>`);
+        <div class="acts">${o.shopLat ? `<a class="alt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${o.shopLat},${o.shopLng}">&#127978; Dukaan tak jao</a>` : ""}<button data-act="pick" data-id="${o.id}">Saamaan uthaya</button></div></div>`).join("") || `<p class="empty">Abhi koi naya order nahi hai.</p>`);
   },
 
   async mine() {
@@ -100,7 +111,7 @@ const views = {
       (l.map((o) => `<div class="card"><div class="row"><b>${esc(o.customerName)}</b><span class="tag">Raste mein</span></div>
         <p>&#128205; ${esc(o.address)}${o.area ? " (" + esc(o.area) + ")" : ""}</p><p>Dukaan: ${esc(o.shopName)} &bull; ${items(o)}</p>${cash(o)}
         <div class="acts"><a class="alt" href="tel:${esc(o.customerPhone)}">&#128222; Call karo</a>
-        <a class="alt" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.address + " " + (o.area || ""))}">&#128506; Map</a></div>
+        <a class="alt" target="_blank" rel="noopener" href="${o.lat ? "https://www.google.com/maps/dir/?api=1&destination=" + o.lat + "," + o.lng : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(o.address)}">&#128506; Navigate</a></div>
         <div class="acts"><button class="ok" data-act="deliver" data-id="${o.id}">Deliver ho gaya, paisa le liya</button></div></div>`).join("") || `<p class="empty">Abhi koi delivery chal nahi rahi.</p>`);
   },
 
@@ -125,10 +136,11 @@ const actions = {
     const m = new Date().toISOString().slice(0, 7);
     await setDoc(doc(db, "salaryRequests", uid + "_" + m), { uid, name: me.name, month: m, amount: +me.salary || 0, status: "pending", createdAt: serverTimestamp() });
   },
-  async pick(id) { await updateDoc(doc(db, "orders", id), { deliveryId: uid, status: "picked" }); tab = "mine"; },
+  async pick(id) { await updateDoc(doc(db, "orders", id), { deliveryId: uid, status: "picked", riderName: me.name }); active.add(id); tab = "mine"; },
   async deliver(id) {
     if (!confirm("Customer se paisa le liya aur saamaan de diya?")) return;
     await updateDoc(doc(db, "orders", id), { status: "delivered" });
+    active.delete(id);
   }
 };
 
