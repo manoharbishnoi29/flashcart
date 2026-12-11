@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c831f">
+<title>FlashCart</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14201a;--mut:#6b7770;--line:#e3e8e4;--bg:#f4f6f3;--g:#0c831f;--gd:#096617;--r:#c62828;--y:#ffd93d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:84px}
+header{background:var(--g);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:20px}
+.bolt{width:28px;height:28px;border-radius:8px;background:var(--y);color:var(--ink);display:grid;place-items:center}
+header button{background:#ffffff33;color:#fff;border:0;border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;font-weight:600}
+main{max-width:560px;margin:0 auto;padding:16px}
+h2{font-size:20px;margin-bottom:12px}
+.card{background:#fff;border-radius:16px;padding:14px;margin-bottom:10px}
+.card p{font-size:13px;color:var(--mut);margin-top:4px;line-height:1.45}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.shop{display:flex;gap:12px;align-items:center;cursor:pointer}
+.ico{width:52px;height:52px;border-radius:14px;background:#e7f5ea;display:grid;place-items:center;font-size:26px;flex:none}
+.tag{font-size:11px;font-weight:700;padding:4px 9px;border-radius:99px;background:#eee;text-transform:uppercase;white-space:nowrap}
+.tag.delivered,.tag.ready{background:#e7f5ea;color:var(--g)}
+.tag.placed,.tag.accepted,.tag.picked{background:#fff3e0;color:#e8590c}
+.tag.cancelled{background:#fdecea;color:var(--r)}
+.add{border:1.5px solid var(--g);color:var(--g);background:#fff;border-radius:10px;padding:8px 18px;font:inherit;font-size:13px;font-weight:800}
+.step{display:flex;align-items:center;background:var(--g);color:#fff;border-radius:10px;font-weight:800}
+.step button{background:none;border:0;color:#fff;font:inherit;font-size:18px;width:34px;height:34px}
+.step span{min-width:20px;text-align:center;font-size:14px}
+.back{background:none;border:0;font:inherit;font-weight:700;color:var(--g);margin-bottom:10px;font-size:14px}
+input,select,textarea{font:inherit;font-size:15px;padding:12px;border:1.5px solid var(--line);border-radius:12px;width:100%;background:#fff}
+textarea{resize:none;min-height:70px}
+.f{margin-bottom:10px}
+label{display:block;font-size:12px;font-weight:600;margin-bottom:4px}
+.big{width:100%;border:0;border-radius:14px;padding:15px;font:inherit;font-size:16px;font-weight:800;background:var(--g);color:#fff;margin-top:6px}
+.big:disabled{opacity:.6}
+.sum div{display:flex;justify-content:space-between;padding:4px 0;font-size:14px}
+.sum .t{border-top:1px dashed var(--line);margin-top:6px;padding-top:8px;font-weight:800;font-size:16px}
+.bar{position:sticky;bottom:92px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;border:0;background:none;font:inherit;font-size:11px;font-weight:600;color:var(--mut);padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+nav button i{font-style:normal;font-size:20px}
+nav button.on{color:var(--g)}
+nav b{position:absolute;top:0;right:28%;background:var(--r);color:#fff;border-radius:99px;font-size:10px;padding:1px 6px}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;z-index:9}
+#toast.show{opacity:1}
+.empty{text-align:center;color:var(--mut);padding:30px 0;font-size:14px}
+.pimg{width:52px;height:52px;border-radius:12px;object-fit:cover;background:var(--line)}
+</style>
+</head>
+<body>
+<header><div class="brand"><span class="bolt">&#9889;</span>FlashCart</div><button id="out">Logout</button></header>
+<main id="view"><p class="empty">Loading...</p></main>
+<nav id="nav">
+<button data-t="shops"><i>&#127968;</i>Dukaanein</button>
+<button data-t="cart"><i>&#128722;</i>Cart<b id="cnt" hidden></b></button>
+<button data-t="orders"><i>&#128230;</i>Mere orders</button>
+</nav>
+<div id="toast"></div>
+
+<script type="module">
+import { auth, db } from "../shared/firebase.js";
+import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { collection, getDocs, query, where, doc, getDoc, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "show"; setTimeout(() => (e.className = ""), 2800); };
+const toDate = (d) => (d ? (d.toDate ? d.toDate() : new Date(d)) : null);
+const list = async (q) => (await getDocs(q)).docs.map((d) => ({ id: d.id, ...d.data() }));
+const LABEL = { placed: "Order mil gaya", accepted: "Dukaan ne accept kiya", ready: "Packing ho gayi", picked: "Raste mein hai", delivered: "Deliver ho gaya", cancelled: "Cancel" };
+const EMOJI = { "Kirana / Grocery": "&#128722;", "Fruits & Vegetables": "&#127822;", "Dairy & Bakery": "&#129371;", "Medical / Pharmacy": "&#128138;", "Meat & Fish": "&#128031;", "Stationery": "&#9999;&#65039;", "Electronics": "&#128268;" };
+
+let uid, me, cfg = { deliveryCharge: 0 }, areas = [], tab = "shops", shopsCache = null, curShop = null, prods = [];
+let cart = { shopId: null, shopName: "", items: {} };
+try { cart = JSON.parse(localStorage.getItem("fc_cart")) || cart; } catch (e) {}
+const save = () => { try { localStorage.setItem("fc_cart", JSON.stringify(cart)); } catch (e) {} };
+const count = () => Object.values(cart.items).reduce((a, i) => a + i.qty, 0);
+const sub = () => Object.values(cart.items).reduce((a, i) => a + i.qty * i.price, 0);
+
+onAuthStateChanged(auth, async (u) => {
+  if (!u) return (location.href = "login.html");
+  uid = u.uid;
+  const s = await getDoc(doc(db, "users", uid));
+  if (!s.exists() || s.data().role !== "customer" || s.data().status === "blocked") { await signOut(auth); return (location.href = "login.html"); }
+  me = s.data();
+  const [c, a] = await Promise.all([getDoc(doc(db, "settings", "config")), list(collection(db, "areas"))]);
+  if (c.exists()) cfg = c.data();
+  areas = a.filter((x) => x.active);
+  render();
+});
+$("#out").onclick = async () => { await signOut(auth); location.href = "login.html"; };
+$("#nav").onclick = (e) => { const b = e.target.closest("button"); if (b) { tab = b.dataset.t; curShop = null; render(); } };
+
+async function render() {
+  const y = scrollY;
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
+  const n = count(); $("#cnt").hidden = !n; $("#cnt").textContent = n;
+  try { $("#view").innerHTML = await views[curShop ? "shop" : tab](); }
+  catch (e) { $("#view").innerHTML = `<p class="empty">Error: ${esc(e.code || e.message)}</p>`; }
+  scrollTo(0, y);
+}
+
+const stepper = (p) => {
+  const q = cart.items[p.id]?.qty || 0;
+  return q ? `<div class="step"><button data-act="dec" data-id="${p.id}">&minus;</button><span>${q}</span><button data-act="inc" data-id="${p.id}">+</button></div>`
+           : `<button class="add" data-act="inc" data-id="${p.id}">ADD</button>`;
+};
+
+const views = {
+  async shops() {
+    if (!shopsCache) {
+      const all = await list(collection(db, "shops"));
+      shopsCache = all.filter((s) => s.status === "approved" && toDate(s.planEnds) > new Date() && s.isOpen !== false);
+    }
+    if (!shopsCache.length) return `<h2>Dukaanein</h2><p class="empty">Abhi koi dukaan khuli nahi hai.</p>`;
+    return `<h2>Aapke paas ki dukaanein</h2>` + shopsCache.map((s) => `<div class="card shop" data-act="open" data-id="${s.id}">
+      <div class="ico">${EMOJI[s.category] || "&#127978;"}</div><div><b>${esc(s.shopName)}</b><p>${esc(s.category)}</p></div></div>`).join("");
+  },
+
+  async shop() {
+    return `<button class="back" data-act="back">&larr; Saari dukaanein</button><h2>${esc(curShop.shopName)}</h2>` +
+      (prods.map((p) => `<div class="card row"><div class="row" style="justify-content:flex-start">${p.img ? `<img class="pimg" src="${esc(p.img)}" alt="">` : ""}<div><b>${esc(p.name)}</b><p>${esc(p.unit)} &bull; &#8377;${esc(p.price)}</p></div></div>${stepper(p)}</div>`).join("") || `<p class="empty">Is dukaan mein abhi saamaan nahi hai.</p>`);
+  },
+
+  async cart() {
+    const n = count();
+    if (!n) return `<h2>Cart</h2><p class="empty">Cart khaali hai. Kisi dukaan se saamaan chuno.</p>`;
+    const dc = +cfg.deliveryCharge || 0, s = sub();
+    return `<h2>Cart &mdash; ${esc(cart.shopName)}</h2>` +
+      Object.entries(cart.items).map(([id, i]) => `<div class="card row"><div><b>${esc(i.name)}</b><p>${esc(i.unit)} &bull; &#8377;${esc(i.price)}</p></div>${stepper({ id })}</div>`).join("") +
+      `<div class="card sum"><div><span>Saamaan ka total</span><span>&#8377;${s}</span></div><div><span>Delivery charge</span><span>&#8377;${dc}</span></div><div class="t"><span>Kul dena hai</span><span>&#8377;${s + dc}</span></div></div>
+      <div class="card"><form data-form="order">
+        ${areas.length ? `<div class="f"><label>Aapka area</label><select name="area" required><option value="">Area chuno</option>${areas.map((a) => `<option>${esc(a.name)}</option>`).join("")}</select></div>` : ""}
+        <div class="f"><label>Poora pata</label><textarea name="address" placeholder="Ghar number, gali, landmark" required></textarea></div>
+        <p>Payment: Cash on delivery (saamaan lete waqt dena)</p>
+        <button class="big">Order karo &bull; &#8377;${s + dc}</button></form></div>`;
+  },
+
+  async orders() {
+    const l = (await list(query(collection(db, "orders"), where("customerId", "==", uid)))).sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
+    if (!l.length) return `<h2>Mere orders</h2><p class="empty">Abhi tak koi order nahi diya.</p>`;
+    return `<h2>Mere orders</h2>` + l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag ${esc(o.status)}">${esc(LABEL[o.status] || o.status)}</span></div>
+      <p>#${esc(o.id.slice(0, 6).toUpperCase())} &bull; ${esc(toDate(o.createdAt)?.toLocaleDateString("en-IN"))}</p>
+      <p>${(o.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ")}</p>
+      <p><b>Kul: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p></div>`).join("");
+  }
+};
+
+const actions = {
+  async open(id) {
+    curShop = shopsCache.find((s) => s.id === id);
+    prods = (await list(query(collection(db, "products"), where("shopId", "==", id)))).filter((p) => p.inStock);
+    scrollTo(0, 0);
+  },
+  back() { curShop = null; },
+  inc(id) {
+    if (curShop && cart.shopId && cart.shopId !== curShop.id && count()) {
+      if (!confirm("Cart mein dusri dukaan ka saamaan hai. Use hata kar yahan se shuru karein?")) return;
+      cart = { shopId: null, shopName: "", items: {} };
+    }
+    if (curShop && !count()) cart = { shopId: curShop.id, shopName: curShop.shopName, items: {} };
+    const it = cart.items[id];
+    if (it) it.qty++;
+    else { const p = prods.find((x) => x.id === id); cart.items[id] = { name: p.name, price: p.price, unit: p.unit, qty: 1 }; }
+    save();
+  },
+  dec(id) { const it = cart.items[id]; if (it && --it.qty <= 0) delete cart.items[id]; save(); }
+};
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  try { await actions[b.dataset.act](b.dataset.id); }
+  catch (err) { toast("Error: " + (err.code || err.message)); }
+  render();
+});
+
+document.addEventListener("submit", async (e) => {
+  const f = e.target.closest("[data-form]");
+  if (!f) return;
+  e.preventDefault();
+  const btn = f.querySelector("button");
+  btn.disabled = true;
+  try {
+    const dc = +cfg.deliveryCharge || 0, s = sub();
+    await addDoc(collection(db, "orders"), {
+      customerId: uid, customerName: me.name, customerPhone: me.phone,
+      shopId: cart.shopId, shopName: cart.shopName,
+      items: Object.values(cart.items).map((i) => ({ name: i.name, price: i.price, qty: i.qty })),
+      itemsTotal: s, deliveryCharge: dc, total: s + dc,
+      address: f.address.value.trim(), area: f.area ? f.area.value : "",
+      payment: "cod", status: "placed", deliveryId: null, createdAt: serverTimestamp()
+    });
+    cart = { shopId: null, shopName: "", items: {} }; save();
+    tab = "orders"; toast("Order ho gaya!"); render();
+  } catch (err) { toast("Error: " + (err.code || err.message)); btn.disabled = false; }
+});
+</script>
+</body>
+</html>
