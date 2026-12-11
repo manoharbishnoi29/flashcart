@@ -66,6 +66,7 @@ import { onAuthStateChanged, signOut, getAuth, createUserWithEmailAndPassword } 
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { collection, getDocs, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
+import { openTrack } from "../shared/track.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "show"; setTimeout(() => (e.className = ""), 2800); };
@@ -124,7 +125,7 @@ const views = {
       <p>&#128100; Customer: ${esc(x.customerName)} &bull; ${esc(x.customerPhone)} &bull; ${esc(c.email)}</p>
       <p>&#128205; ${esc(x.address)}${x.area ? " (" + esc(x.area) + ")" : ""}</p>
       <p>&#127978; Dukaan: ${esc(x.shopName)}</p>
-      <p>&#128757; Delivery boy: ${d ? esc(d.name) + " &bull; " + esc(d.phone) : "abhi koi nahi"}</p>
+      <p>&#128757; Delivery boy: ${d ? esc(d.name) + " &bull; " + esc(d.phone) : "abhi koi nahi"}</p>${["accepted", "ready", "picked"].includes(x.status) ? `<div class="acts"><button data-act="track" data-id="${x.id}">&#128506; Live map dekho</button></div>` : ""}
       <p>${(x.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ")}</p>
       <p><b>Saamaan &#8377;${esc(x.itemsTotal)} + Delivery &#8377;${esc(x.deliveryCharge)} = &#8377;${esc(x.total)}</b> (${esc(x.payment || "cod")})</p></div>`;
     }).join("");
@@ -208,6 +209,7 @@ const actions = {
   async reject(id) { await updateDoc(doc(db, "shops", id), { status: "rejected" }); await updateDoc(doc(db, "users", id), { status: "rejected" }); },
   async blockShop(id) { await updateDoc(doc(db, "shops", id), { status: "blocked" }); await updateDoc(doc(db, "users", id), { status: "blocked" }); },
   async unblockShop(id) { await updateDoc(doc(db, "shops", id), { status: "approved" }); await updateDoc(doc(db, "users", id), { status: "active" }); },
+  track(id) { openTrack(id); },
   async payReq(id) {
     const r = (await getDoc(doc(db, "salaryRequests", id))).data();
     if (!confirm(r.name + " ko salary de di?")) return;
