@@ -61,6 +61,13 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "show"; setTimeout(() => (e.className = ""), 2800); };
 const toDate = (d) => (d ? (d.toDate ? d.toDate() : new Date(d)) : null);
 const list = async (q) => (await getDocs(q)).docs.map((d) => ({ id: d.id, ...d.data() }));
+const shopsMap = async () => Object.fromEntries((await list(collection(db, "shops"))).map((x) => [x.id, x]));
+const pickup = (s, o) => {
+  const la = s?.lat ?? o.shopLat, ln = s?.lng ?? o.shopLng;
+  return `<div class="cash" style="background:#e8f0fd">&#127978; <b>Saamaan yahan se uthana hai:</b><br>${esc(o.shopName)}${s?.address ? "<br>" + esc(s.address) : ""}` +
+    (la != null ? `<div class="acts"><a class="alt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${la},${ln}">&#128506; Dukaan tak navigate karo</a></div>`
+      : `<br><b style="color:#c62828">Dukaan ki exact location set nahi hai. Upar wale pate se dhundo.</b>`) + `</div>`;
+};
 const O = (f, v) => query(collection(db, "orders"), where(f, "==", v));
 let uid, me, tab = "new";
 const active = new Set(); let last = null;
@@ -99,10 +106,11 @@ const cash = (o) => `<div class="cash">Customer se lena hai: <b>&#8377;${esc(o.t
 const views = {
   async new() {
     const l = (await list(O("status", "ready"))).filter((o) => !o.deliveryId);
+    const S = await shopsMap();
     return `<h2>Naye orders</h2><button class="ref" data-act="refresh">&#8635; Refresh karo</button>` +
-      (l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag">Ready</span></div>
+      (l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag">Ready</span></div>${pickup(S[o.shopId], o)}
         <p>&#128205; Deliver karna hai: ${esc(o.address)}${o.area ? " (" + esc(o.area) + ")" : ""}</p><p>${items(o)}</p>${cash(o)}
-        <div class="acts">${o.shopLat ? `<a class="alt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${o.shopLat},${o.shopLng}">&#127978; Dukaan tak jao</a>` : ""}<button data-act="pick" data-id="${o.id}">Saamaan uthaya</button></div></div>`).join("") || `<p class="empty">Abhi koi naya order nahi hai.</p>`);
+        <div class="acts"><button data-act="pick" data-id="${o.id}">Saamaan uthaya</button></div></div>`).join("") || `<p class="empty">Abhi koi naya order nahi hai.</p>`);
   },
 
   async mine() {
