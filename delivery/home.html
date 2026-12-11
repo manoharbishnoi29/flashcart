@@ -54,7 +54,7 @@ nav button.on{color:var(--a)}
 <script type="module">
 import { auth, db } from "../shared/firebase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { collection, getDocs, query, where, doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { collection, getDocs, query, where, doc, getDoc, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -62,14 +62,14 @@ const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "
 const toDate = (d) => (d ? (d.toDate ? d.toDate() : new Date(d)) : null);
 const list = async (q) => (await getDocs(q)).docs.map((d) => ({ id: d.id, ...d.data() }));
 const O = (f, v) => query(collection(db, "orders"), where(f, "==", v));
-let uid, tab = "new";
+let uid, me, tab = "new";
 
 onAuthStateChanged(auth, async (u) => {
   if (!u) return (location.href = "login.html");
   uid = u.uid;
   const s = await getDoc(doc(db, "users", uid));
   if (!s.exists() || s.data().role !== "delivery" || s.data().status !== "active") { await signOut(auth); return (location.href = "login.html"); }
-  $("#hn").textContent = s.data().name;
+  me = s.data(); $("#hn").textContent = me.name;
   render();
   setInterval(() => { if (tab === "new" && !document.hidden) render(); }, 30000);
 });
@@ -109,7 +109,10 @@ const views = {
       .sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
     const m = new Date().toISOString().slice(0, 7);
     const thisM = l.filter((o) => toDate(o.createdAt)?.toISOString().slice(0, 7) === m).length;
-    return `<h2>Ho gayi deliveries</h2><div class="stat"><div><b>${thisM}</b><span>Is mahine</span></div><div><b>${l.length}</b><span>Ab tak kul</span></div></div>` +
+    const rq = await getDoc(doc(db, "salaryRequests", uid + "_" + m));
+    const ask = rq.exists() ? `<div class="card"><b>${rq.data().status === "paid" ? "&#9989; Is mahine ki salary mil chuki hai" : "&#8987; Salary request Admin ko bhej di gayi hai"}</b></div>`
+      : `<button class="ref" data-act="askSalary">&#128176; Is mahine ki salary maango</button>`;
+    return `<h2>Ho gayi deliveries</h2>${ask}<div class="stat"><div><b>${thisM}</b><span>Is mahine</span></div><div><b>${l.length}</b><span>Ab tak kul</span></div></div>` +
       (l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag delivered">Delivered</span></div>
         <p>${esc(toDate(o.createdAt)?.toLocaleDateString("en-IN"))} &bull; ${esc(o.address)}</p></div>`).join("") || `<p class="empty">Abhi koi delivery poori nahi hui.</p>`);
   }
@@ -117,6 +120,11 @@ const views = {
 
 const actions = {
   refresh() {},
+  async askSalary() {
+    if (!confirm("Admin ko salary ki request bhejni hai?")) return;
+    const m = new Date().toISOString().slice(0, 7);
+    await setDoc(doc(db, "salaryRequests", uid + "_" + m), { uid, name: me.name, month: m, amount: +me.salary || 0, status: "pending", createdAt: serverTimestamp() });
+  },
   async pick(id) { await updateDoc(doc(db, "orders", id), { deliveryId: uid, status: "picked" }); tab = "mine"; },
   async deliver(id) {
     if (!confirm("Customer se paisa le liya aur saamaan de diya?")) return;
