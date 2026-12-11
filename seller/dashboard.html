@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e8590c">
+<title>Dukaandar | FlashCart</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1c1712;--mut:#7a716a;--line:#eae4de;--bg:#f7f4f1;--a:#e8590c;--g:#0c831f;--r:#c62828}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:84px}
+header{background:var(--a);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px}
+.bolt{width:28px;height:28px;border-radius:8px;background:#ffd93d;color:var(--ink);display:grid;place-items:center}
+header button{background:#ffffff33;color:#fff;border:0;border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;font-weight:600}
+main{max-width:560px;margin:0 auto;padding:16px}
+h2{font-size:20px;margin-bottom:12px}
+.card{background:#fff;border-radius:16px;padding:14px;margin-bottom:10px}
+.card p{font-size:13px;color:var(--mut);margin-top:4px;line-height:1.45}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tag{font-size:11px;font-weight:700;padding:4px 9px;border-radius:99px;background:#eee;text-transform:uppercase}
+.tag.delivered,.tag.approved,.tag.ready{background:#e7f5ea;color:var(--g)}
+.tag.placed,.tag.pending,.tag.accepted{background:#fff3e0;color:var(--a)}
+.tag.cancelled,.tag.blocked,.tag.out{background:#fdecea;color:var(--r)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.acts button,button.b{border:0;border-radius:10px;padding:10px 14px;font:inherit;font-size:13px;font-weight:700;background:var(--a);color:#fff}
+.acts button.alt{background:#f1ece7;color:var(--ink)}
+.acts button.red{background:#fdecea;color:var(--r)}
+input{font:inherit;font-size:15px;padding:12px;border:1.5px solid var(--line);border-radius:12px;width:100%;background:#fff}
+form .f{margin-bottom:10px}
+form label{display:block;font-size:12px;font-weight:600;margin-bottom:4px}
+form button{width:100%;padding:14px;font-size:15px}
+.items{margin-top:8px;font-size:14px}
+.items div{display:flex;justify-content:space-between;padding:3px 0}
+.tot{border-top:1px dashed var(--line);margin-top:6px;padding-top:6px;font-weight:700}
+.pimg{width:46px;height:46px;border-radius:10px;object-fit:cover;background:var(--line)}
+.stat{background:#fff;border-radius:16px;padding:16px;margin-bottom:10px}
+.stat b{display:block;font-size:26px;font-weight:800}
+.stat span{font-size:13px;color:var(--mut)}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;border:0;background:none;font:inherit;font-size:11px;font-weight:600;color:var(--mut);padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button i{font-style:normal;font-size:20px}
+nav button.on{color:var(--a)}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%}
+#toast.show{opacity:1}
+.empty{text-align:center;color:var(--mut);padding:30px 0;font-size:14px}
+.sec{margin:18px 0 8px;font-size:15px;font-weight:800}
+</style>
+</head>
+<body>
+<header><div class="brand"><span class="bolt">&#9889;</span><span id="sn">Meri dukaan</span></div><button id="out">Logout</button></header>
+<main id="view"><p class="empty">Loading...</p></main>
+<nav id="nav">
+<button data-t="orders"><i>&#128230;</i>Orders</button>
+<button data-t="products"><i>&#127822;</i>Products</button>
+<button data-t="shop"><i>&#127978;</i>Meri dukaan</button>
+</nav>
+<div id="toast"></div>
+
+<script type="module">
+import { auth, db } from "../shared/firebase.js";
+import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { collection, getDocs, query, where, doc, getDoc, updateDoc, addDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "show"; setTimeout(() => (e.className = ""), 2800); };
+const toDate = (d) => (d ? (d.toDate ? d.toDate() : new Date(d)) : null);
+const fmt = (d) => (toDate(d) ? toDate(d).toLocaleDateString("en-IN") : "-");
+const tag = (s) => `<span class="tag ${esc(s)}">${esc(s)}</span>`;
+const mine = async (n) => (await getDocs(query(collection(db, n), where("shopId", "==", uid)))).docs.map((d) => ({ id: d.id, ...d.data() }));
+let uid, shop, tab = "orders";
+
+onAuthStateChanged(auth, async (u) => {
+  if (!u) return (location.href = "login.html");
+  uid = u.uid;
+  const [us, sh] = await Promise.all([getDoc(doc(db, "users", uid)), getDoc(doc(db, "shops", uid))]);
+  if (!us.exists() || us.data().role !== "seller" || !sh.exists()) { await signOut(auth); return (location.href = "login.html"); }
+  shop = sh.data();
+  $("#sn").textContent = shop.shopName;
+  render();
+});
+$("#out").onclick = async () => { await signOut(auth); location.href = "login.html"; };
+$("#nav").onclick = (e) => { const b = e.target.closest("button"); if (b) { tab = b.dataset.t; render(); } };
+
+const planOk = () => shop.status === "approved" && toDate(shop.planEnds) && toDate(shop.planEnds) > new Date();
+
+async function render() {
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
+  if (!planOk() && tab !== "shop") {
+    $("#view").innerHTML = `<div class="card"><b>Dukaan abhi chalu nahi hai</b><p>Aapka plan expire ho gaya hai ya dukaan band hai. Renew ke liye Admin se baat karo.</p></div>`;
+    return;
+  }
+  try { $("#view").innerHTML = await views[tab](); }
+  catch (e) { $("#view").innerHTML = `<p class="empty">Error: ${esc(e.code || e.message)}</p>`; }
+}
+
+const NEXT = { placed: [["accepted", "Order accept karo"], ["cancelled", "Cancel", "red"]], accepted: [["ready", "Packing ho gayi (ready)"]] };
+
+const views = {
+  async orders() {
+    const l = (await mine("orders")).sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
+    if (!l.length) return `<h2>Orders</h2><p class="empty">Abhi koi order nahi aaya.</p>`;
+    return `<h2>Orders</h2>` + l.map((o) => `<div class="card"><div class="row"><b>#${esc(o.id.slice(0, 6).toUpperCase())}</b>${tag(o.status)}</div>
+      <p>${esc(fmt(o.createdAt))} &bull; ${esc(o.customerName || "Customer")}</p>
+      <div class="items">${(o.items || []).map((i) => `<div><span>${esc(i.name)} &times; ${esc(i.qty)}</span><span>&#8377;${esc(i.price * i.qty)}</span></div>`).join("")}
+      <div class="tot row"><span>Aapka paisa (products)</span><span>&#8377;${esc(o.itemsTotal)}</span></div></div>
+      <div class="acts">${(NEXT[o.status] || []).map(([s, t, c]) => `<button class="${c || ""}" data-act="status" data-id="${o.id}" data-s="${s}">${t}</button>`).join("")}</div></div>`).join("");
+  },
+
+  async products() {
+    const l = (await mine("products")).sort((a, b) => a.name.localeCompare(b.name));
+    return `<h2>Products</h2>
+    <div class="card"><form data-form="addProduct">
+      <div class="f"><label>Product ka naam</label><input name="name" required></div>
+      <div class="f"><label>Keemat (&#8377;)</label><input name="price" type="number" min="1" step="any" required></div>
+      <div class="f"><label>Unit (jaise 1 kg, 500 ml, 1 pcs)</label><input name="unit" required></div>
+      <div class="f"><label>Photo ka link (optional)</label><input name="img" type="url"></div>
+      <button class="b">Product jodo</button></form></div>
+    <div class="sec">Aapke products (${l.length})</div>` +
+    (l.map((p) => `<div class="card"><div class="row"><div class="row" style="justify-content:flex-start">${p.img ? `<img class="pimg" src="${esc(p.img)}" alt="">` : ""}<div><b>${esc(p.name)}</b><p>&#8377;${esc(p.price)} &bull; ${esc(p.unit)}</p></div></div>${tag(p.inStock ? "approved" : "out")}</div>
+      <div class="acts"><button class="alt" data-act="stock" data-id="${p.id}" data-s="${p.inStock}">${p.inStock ? "Stock khatam" : "Stock aa gaya"}</button>
+      <button class="alt" data-act="price" data-id="${p.id}" data-p="${esc(p.price)}">Keemat badlo</button>
+      <button class="alt red" data-act="del" data-id="${p.id}">Delete</button></div></div>`).join("") || `<p class="empty">Abhi koi product nahi hai.</p>`);
+  },
+
+  async shop() {
+    const o = (await mine("orders")).filter((x) => x.status === "delivered");
+    const total = o.reduce((a, x) => a + (+x.itemsTotal || 0), 0);
+    const ok = planOk();
+    return `<h2>Meri dukaan</h2>
+    <div class="stat"><b>&#8377;${total}</b><span>Ab tak ki bikri (delivered orders)</span></div>
+    <div class="card"><div class="row"><b>${esc(shop.shopName)}</b>${tag(shop.status)}</div>
+      <p>${esc(shop.category)} &bull; ${esc(shop.address)}</p>
+      <p>Plan: ${esc(shop.plan || "-")} &bull; Khatam hone ki date: ${fmt(shop.planEnds)}${shop.planEnds && !ok && shop.status === "approved" ? " <b style='color:#c62828'>(expire ho gaya)</b>" : ""}</p>
+      ${ok ? `<div class="acts"><button data-act="open" data-s="${shop.isOpen !== false}">${shop.isOpen !== false ? "Dukaan abhi KHULI hai (band karo)" : "Dukaan abhi BAND hai (kholo)"}</button></div>` : `<p>Plan renew karne ke liye Admin se sampark karo.</p>`}
+    </div>`;
+  }
+};
+
+const actions = {
+  async status(id, el) { await updateDoc(doc(db, "orders", id), { status: el.dataset.s }); },
+  async stock(id, el) { await updateDoc(doc(db, "products", id), { inStock: el.dataset.s !== "true" }); },
+  async price(id, el) {
+    const v = parseFloat(prompt("Nayi keemat (Rs)", el.dataset.p));
+    if (!(v > 0)) throw { message: "Keemat sahi nahi hai" };
+    await updateDoc(doc(db, "products", id), { price: v });
+  },
+  async del(id) { if (confirm("Product delete karna hai?")) await deleteDoc(doc(db, "products", id)); },
+  async open(_, el) { const v = el.dataset.s !== "true"; await updateDoc(doc(db, "shops", uid), { isOpen: v }); shop.isOpen = v; }
+};
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  b.disabled = true;
+  try { await actions[b.dataset.act](b.dataset.id, b); toast("Ho gaya"); }
+  catch (err) { toast("Error: " + (err.code || err.message)); }
+  render();
+});
+
+document.addEventListener("submit", async (e) => {
+  const f = e.target.closest("[data-form]");
+  if (!f) return;
+  e.preventDefault();
+  const btn = f.querySelector("button");
+  btn.disabled = true;
+  try {
+    await addDoc(collection(db, "products"), {
+      shopId: uid, name: f.name.value.trim(), price: +f.price.value, unit: f.unit.value.trim(),
+      img: f.img.value.trim(), inStock: true, createdAt: serverTimestamp()
+    });
+    toast("Product jud gaya");
+    render();
+  } catch (err) { toast("Error: " + (err.code || err.message)); btn.disabled = false; }
+});
+</script>
+</body>
+</html>
