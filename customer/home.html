@@ -63,7 +63,7 @@ nav b{position:absolute;top:0;right:28%;background:var(--r);color:#fff;border-ra
 <script type="module">
 import { auth, db } from "../shared/firebase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { collection, getDocs, query, where, doc, getDoc, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { collection, getDocs, query, where, doc, getDoc, addDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -142,10 +142,13 @@ const views = {
   async orders() {
     const l = (await list(query(collection(db, "orders"), where("customerId", "==", uid)))).sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
     if (!l.length) return `<h2>Mere orders</h2><p class="empty">Abhi tak koi order nahi diya.</p>`;
+    const canC = (o) => o.status === "placed" && toDate(o.createdAt) && Date.now() - toDate(o.createdAt) < 60000;
+    const fresh = l.filter(canC);
+    if (fresh.length) setTimeout(() => tab === "orders" && !curShop && render(), 61000 - (Date.now() - Math.min(...fresh.map((o) => toDate(o.createdAt)))));
     return `<h2>Mere orders</h2>` + l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag ${esc(o.status)}">${esc(LABEL[o.status] || o.status)}</span></div>
       <p>#${esc(o.id.slice(0, 6).toUpperCase())} &bull; ${esc(toDate(o.createdAt)?.toLocaleDateString("en-IN"))}</p>
       <p>${(o.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ")}</p>
-      <p><b>Kul: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p></div>`).join("");
+      <p><b>Kul: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p>${canC(o) ? `<div class="row" style="margin-top:8px"><button class="add" style="color:#c62828;border-color:#c62828" data-act="cancel" data-id="${o.id}">Order cancel karo</button><p>(sirf 1 minute ke andar)</p></div>` : ""}</div>`).join("");
   }
 };
 
@@ -156,6 +159,11 @@ const actions = {
     scrollTo(0, 0);
   },
   back() { curShop = null; },
+  async cancel(id) {
+    if (!confirm("Order cancel karna hai?")) return;
+    try { await updateDoc(doc(db, "orders", id), { status: "cancelled" }); }
+    catch (e) { throw e.code === "permission-denied" ? { message: "1 minute nikal gaya, ab cancel nahi ho sakta" } : e; }
+  },
   inc(id) {
     if (curShop && cart.shopId && cart.shopId !== curShop.id && count()) {
       if (!confirm("Cart mein dusri dukaan ka saamaan hai. Use hata kar yahan se shuru karein?")) return;
