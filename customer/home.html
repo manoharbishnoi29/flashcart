@@ -63,9 +63,8 @@ nav b{position:absolute;top:0;right:28%;background:var(--r);color:#fff;border-ra
 <script type="module">
 import { auth, db } from "../shared/firebase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { collection, getDocs, query, where, doc, getDoc, addDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { collection, getDocs, query, where, doc, getDoc, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-import { openTrack, loadLeaflet } from "../shared/track.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "show"; setTimeout(() => (e.className = ""), 2800); };
@@ -95,47 +94,6 @@ onAuthStateChanged(auth, async (u) => {
 $("#out").onclick = async () => { await signOut(auth); location.href = "login.html"; };
 $("#nav").onclick = (e) => { const b = e.target.closest("button"); if (b) { tab = b.dataset.t; curShop = null; render(); } };
 
-const hav = (a, b, c, d) => { const t = (x) => (x * Math.PI) / 180, R = 6371, p = t(c - a), q = t(d - b); const h = Math.sin(p / 2) ** 2 + Math.cos(t(a)) * Math.cos(t(c)) * Math.sin(q / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
-function calcDelivery() {
-  const sh = (shopsCache || []).find((x) => x.id === cart.shopId);
-  if (!sh || sh.lat == null) return { err: "Is dukaan ne apni location set nahi ki, abhi order nahi ho sakta" };
-  if (!pick) return { err: "Pehle map par apni location chuno" };
-  const km = hav(sh.lat, sh.lng, pick.lat, pick.lng), max = +cfg.maxKm || 0;
-  if (max && km > max) return { err: `Aap dukaan se ${km.toFixed(1)} km door ho (max ${max} km)` };
-  return { km, charge: Math.max(+(cfg.minCharge ?? 10), Math.round(km * +(cfg.ratePerKm ?? 10))) };
-}
-function updateTotals() {
-  if (!$("#dcv")) return;
-  const r = calcDelivery(), s = sub(), b = $("#obtn");
-  if (r.err) { $("#dkm").textContent = ""; $("#dcv").textContent = "-"; $("#tot").textContent = "-"; b.disabled = true; b.textContent = r.err; return; }
-  $("#dkm").textContent = "(" + r.km.toFixed(1) + " km)";
-  $("#dcv").innerHTML = "&#8377;" + r.charge; $("#tot").innerHTML = "&#8377;" + (s + r.charge);
-  b.disabled = false; b.innerHTML = "Order karo &bull; &#8377;" + (s + r.charge);
-}
-let pick = null, pmap, pmark, autoTried = false;
-async function initPicker() {
-  if (!$("#pmap")) return;
-  let L;
-  try { L = await loadLeaflet(); } catch (e) { return toast("Map load nahi hua, internet check karo"); }
-  if (!$("#pmap")) return;
-  pmap = L.map("pmap").setView(pick ? [pick.lat, pick.lng] : [22.5, 79], pick ? 17 : 5);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(pmap);
-  pmark = null;
-  const set = (lat, lng, zoom) => {
-    pick = { lat, lng };
-    if (pmark) pmark.setLatLng([lat, lng]);
-    else { pmark = L.marker([lat, lng], { draggable: true }).addTo(pmap); pmark.on("dragend", () => { const p = pmark.getLatLng(); pick = { lat: p.lat, lng: p.lng }; }); }
-    if (zoom) pmap.setView([lat, lng], zoom);
-    $("#ploc").textContent = "\u2713 Location chun li gayi. Pin ko drag karke sahi jagah laga sakte ho."; updateTotals();
-  };
-  if (pick) set(pick.lat, pick.lng);
-  updateTotals();
-  pmap.on("click", (e) => set(e.latlng.lat, e.latlng.lng));
-  const gps = () => navigator.geolocation.getCurrentPosition((p) => set(p.coords.latitude, p.coords.longitude, 17), () => toast("GPS permission do, ya map par tap karke pin lagao"), { enableHighAccuracy: true, timeout: 15000 });
-  $("#pgps").onclick = gps;
-  if (!pick && !autoTried) { autoTried = true; gps(); }
-}
-
 async function render() {
   const y = scrollY;
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
@@ -143,7 +101,6 @@ async function render() {
   try { $("#view").innerHTML = await views[curShop ? "shop" : tab](); }
   catch (e) { $("#view").innerHTML = `<p class="empty">Error: ${esc(e.code || e.message)}</p>`; }
   scrollTo(0, y);
-  if (tab === "cart" && !curShop && count()) initPicker();
 }
 
 const stepper = (p) => {
@@ -174,57 +131,31 @@ const views = {
     const dc = +cfg.deliveryCharge || 0, s = sub();
     return `<h2>Cart &mdash; ${esc(cart.shopName)}</h2>` +
       Object.entries(cart.items).map(([id, i]) => `<div class="card row"><div><b>${esc(i.name)}</b><p>${esc(i.unit)} &bull; &#8377;${esc(i.price)}</p></div>${stepper({ id })}</div>`).join("") +
-      `<div class="card sum"><div><span>Saamaan ka total</span><span>&#8377;${s}</span></div><div><span>Delivery charge <small id="dkm"></small></span><span id="dcv">-</span></div><div class="t"><span>Kul dena hai</span><span id="tot">-</span></div></div>
+      `<div class="card sum"><div><span>Saamaan ka total</span><span>&#8377;${s}</span></div><div><span>Delivery charge</span><span>&#8377;${dc}</span></div><div class="t"><span>Kul dena hai</span><span>&#8377;${s + dc}</span></div></div>
       <div class="card"><form data-form="order">
         ${areas.length ? `<div class="f"><label>Aapka area</label><select name="area" required><option value="">Area chuno</option>${areas.map((a) => `<option>${esc(a.name)}</option>`).join("")}</select></div>` : ""}
-        <div class="f"><label>Delivery location (map par pin lagao) *</label><div id="pmap" style="height:240px;border-radius:12px;z-index:0"></div>
-          <button type="button" id="pgps" class="add" style="margin-top:8px;width:100%">&#128205; Meri abhi ki location lo (GPS)</button><p id="ploc" style="margin-top:6px">Map par tap karke apne ghar ki jagah chuno.</p></div>
-        <div class="f"><label>Ghar number / landmark</label><textarea name="address" placeholder="Ghar number, gali, landmark" required></textarea></div>
-        <div class="f"><label>Payment ka tareeka</label>
-          <label style="display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;margin-bottom:6px"><input type="radio" name="pay" value="cod" checked style="width:auto"> Cash on delivery</label>
-          ${cfg.upiId ? `<label style="display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600"><input type="radio" name="pay" value="upi" style="width:auto"> Online (UPI) &mdash; order ke baad pay karo</label>` : ""}</div>
-        <button class="big" id="obtn" disabled>Location chuno</button></form></div>`;
+        <div class="f"><label>Poora pata</label><textarea name="address" placeholder="Ghar number, gali, landmark" required></textarea></div>
+        <p>Payment: Cash on delivery (saamaan lete waqt dena)</p>
+        <button class="big">Order karo &bull; &#8377;${s + dc}</button></form></div>`;
   },
 
   async orders() {
     const l = (await list(query(collection(db, "orders"), where("customerId", "==", uid)))).sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
     if (!l.length) return `<h2>Mere orders</h2><p class="empty">Abhi tak koi order nahi diya.</p>`;
-    const canC = (o) => o.status === "placed" && toDate(o.createdAt) && Date.now() - toDate(o.createdAt) < 60000;
-    const fresh = l.filter(canC);
-    if (fresh.length) setTimeout(() => tab === "orders" && !curShop && render(), 61000 - (Date.now() - Math.min(...fresh.map((o) => toDate(o.createdAt)))));
     return `<h2>Mere orders</h2>` + l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag ${esc(o.status)}">${esc(LABEL[o.status] || o.status)}</span></div>
       <p>#${esc(o.id.slice(0, 6).toUpperCase())} &bull; ${esc(toDate(o.createdAt)?.toLocaleDateString("en-IN"))}</p>
       <p>${(o.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ")}</p>
-      <p><b>Kul: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p>${o.payment === "upi" ? payBox(o) : ""}${["accepted", "ready", "picked"].includes(o.status) ? `<div style="margin-top:8px"><button class="add" data-act="track" data-id="${o.id}">&#128506; Live track karo</button></div>` : ""}${canC(o) ? `<div class="row" style="margin-top:8px"><button class="add" style="color:#c62828;border-color:#c62828" data-act="cancel" data-id="${o.id}">Order cancel karo</button><p>(sirf 1 minute ke andar)</p></div>` : ""}</div>`).join("");
+      <p><b>Kul: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p></div>`).join("");
   }
 };
 
-const payBox = (o) => {
-  if (o.status === "cancelled") return "";
-  if (o.payStatus === "paid") return `<p><b style="color:#0c831f">&#10003; Online payment mil gaya</b></p>`;
-  if (o.payStatus === "claimed") return `<p>Payment verify ho raha hai (UTR ${esc(o.utr)})</p>`;
-  if (o.payStatus === "failed") return `<p style="color:#c62828"><b>Payment nahi mila.</b> Customer care se baat karo.</p>`;
-  const link = `upi://pay?pa=${encodeURIComponent(cfg.upiId)}&pn=${encodeURIComponent(cfg.payeeName || "FlashCart")}&am=${o.total}&cu=INR&tn=${encodeURIComponent("FlashCart " + o.id.slice(0, 6).toUpperCase())}`;
-  return `<div style="background:#f0fbf2;border-radius:12px;padding:10px;margin-top:8px"><b>Online pay karo: &#8377;${esc(o.total)}</b><div style="margin:8px 0"><a class="add" style="display:inline-block;text-decoration:none" href="${link}">UPI app kholo</a></div><p>Pay karne ke baad UTR / Transaction ID (12 ank) likho:</p><div class="row" style="margin-top:6px"><input id="utr-${o.id}" inputmode="numeric" maxlength="12" placeholder="UTR number"><button class="add" data-act="claim" data-id="${o.id}">Bhej do</button></div></div>`;
-};
 const actions = {
-  async claim(id) {
-    const v = ($("#utr-" + id).value || "").trim();
-    if (!/^\d{12}$/.test(v)) throw { message: "UTR 12 ank ka hona chahiye" };
-    await updateDoc(doc(db, "orders", id), { payStatus: "claimed", utr: v });
-  },
   async open(id) {
     curShop = shopsCache.find((s) => s.id === id);
     prods = (await list(query(collection(db, "products"), where("shopId", "==", id)))).filter((p) => p.inStock);
     scrollTo(0, 0);
   },
   back() { curShop = null; },
-  track(id) { openTrack(id); },
-  async cancel(id) {
-    if (!confirm("Order cancel karna hai?")) return;
-    try { await updateDoc(doc(db, "orders", id), { status: "cancelled" }); }
-    catch (e) { throw e.code === "permission-denied" ? { message: "1 minute nikal gaya, ab cancel nahi ho sakta" } : e; }
-  },
   inc(id) {
     if (curShop && cart.shopId && cart.shopId !== curShop.id && count()) {
       if (!confirm("Cart mein dusri dukaan ka saamaan hai. Use hata kar yahan se shuru karein?")) return;
@@ -254,18 +185,14 @@ document.addEventListener("submit", async (e) => {
   const btn = f.querySelector("button");
   btn.disabled = true;
   try {
-    const r = calcDelivery(); if (r.err) throw { message: r.err };
-    const dc = r.charge, s = sub();
-    const payment = f.pay.value === "upi" && cfg.upiId ? "upi" : "cod";
-    const sh = (shopsCache || []).find((x) => x.id === cart.shopId);
+    const dc = +cfg.deliveryCharge || 0, s = sub();
     await addDoc(collection(db, "orders"), {
-      distanceKm: +r.km.toFixed(2), lat: pick.lat, lng: pick.lng, shopLat: sh?.lat ?? null, shopLng: sh?.lng ?? null,
       customerId: uid, customerName: me.name, customerPhone: me.phone,
       shopId: cart.shopId, shopName: cart.shopName,
       items: Object.values(cart.items).map((i) => ({ name: i.name, price: i.price, qty: i.qty })),
       itemsTotal: s, deliveryCharge: dc, total: s + dc,
       address: f.address.value.trim(), area: f.area ? f.area.value : "",
-      payment, payStatus: payment === "upi" ? "pending" : "none", settled: false, status: "placed", deliveryId: null, createdAt: serverTimestamp()
+      payment: "cod", status: "placed", deliveryId: null, createdAt: serverTimestamp()
     });
     cart = { shopId: null, shopName: "", items: {} }; save();
     tab = "orders"; toast("Order ho gaya!"); render();
