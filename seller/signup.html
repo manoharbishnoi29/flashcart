@@ -32,7 +32,7 @@
   <div id="msg" class="msg" role="alert"></div>
   <form id="authForm" data-role="seller" data-mode="signup" data-next="dashboard.html" autocomplete="on">
     <div class="field"><label for="shopName">Dukaan ka naam</label><input id="shopName" type="text" placeholder="Jaise: Sharma Kirana Store" required ></div>
-    <div class="field"><label for="category">Dukaan ki category</label><select id="category" required><option value="">Category chuno</option><option>Kirana / Grocery</option><option>Fruits &amp; Vegetables</option><option>Dairy &amp; Bakery</option><option>Medical / Pharmacy</option><option>Meat &amp; Fish</option><option>Stationery</option><option>Electronics</option><option>Other</option></select></div>
+    <div class="field"><label for="category">Dukaan ki category</label><select id="category" required><option value="">Category chuno</option><option value="Kirana / Grocery">Kirana / Grocery</option><option value="Fruits &amp; Vegetables">Fruits &amp; Vegetables</option><option value="Dairy &amp; Bakery">Dairy &amp; Bakery</option><option value="Medical / Pharmacy">Medical / Pharmacy</option><option value="Meat &amp; Fish">Meat &amp; Fish</option><option value="Stationery">Stationery</option><option value="Electronics">Electronics</option><option value="Other">Other</option></select></div>
     <div class="field"><label for="address">Dukaan ka pata</label><textarea id="address" placeholder="Dukaan number, gali, area, shehar, pincode" required></textarea></div>
     <div class="field"><label for="name">Poora naam</label><input id="name" type="text" placeholder="Aapka naam" required autocomplete="name"></div>
     <div class="field"><label for="phone">Mobile number</label><input id="phone" type="tel" placeholder="10 digit number" required inputmode="numeric" maxlength="10" autocomplete="tel"></div>
@@ -80,5 +80,6 @@ document.getElementById("category").addEventListener("change",syncDocs);
 syncDocs();
 </script>
 <script type="module" src="../shared/auth.js"></script>
+<script type="module" src="../shared/i18n.js"></script>
 </body>
 </html>
