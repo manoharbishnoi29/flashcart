@@ -2,6 +2,7 @@ import { auth, db } from "./firebase.js";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
+import { compressImage } from "./img.js";
 const form = document.getElementById("authForm");
 const msgBox = document.getElementById("msg");
 const btn = document.getElementById("submitBtn");
@@ -75,6 +76,12 @@ async function signup(email, password) {
       address: val("address"), status: "pending", plan: null, planEnds: null,
       createdAt: serverTimestamp()
     });
+    const docs = {};
+    for (const id of ["docMedical", "docFssai", "docOther"]) {
+      const el = document.getElementById(id);
+      if (el && el.files[0]) docs[id] = await compressImage(el.files[0]);
+    }
+    if (Object.keys(docs).length || val("licenseNo")) await setDoc(doc(db, "shopDocs", uid), { ...docs, licenseNo: val("licenseNo"), createdAt: serverTimestamp() });
     await signOut(auth);
     form.reset();
     show("Signup ho gaya! Admin aapki dukaan approve karega, uske baad login kar paoge.", "ok");
@@ -100,7 +107,7 @@ form.addEventListener("submit", async (e) => {
     if (mode === "login") await login(email, password);
     else await signup(email, password);
   } catch (err) {
-    show(err.custom || ERRORS[err.code] || ("Kuch gadbad hui: " + (err.code || err.message)), "err");
+    show(err.custom || ERRORS[err.code] || "Kuch gadbad hui. Dobara try karo.", "err");
   } finally {
     busy(false);
   }
