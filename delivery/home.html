@@ -101,7 +101,7 @@ async function render() {
 }
 
 const items = (o) => (o.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ");
-const cash = (o) => `<div class="cash">Customer se lena hai: <b>&#8377;${esc(o.total)}</b><br>Dukaan ko dena hai: &#8377;${esc(o.itemsTotal)} &bull; Delivery charge: &#8377;${esc(o.deliveryCharge)}</div>`;
+const cash = (o) => o.payment === "upi" && ["claimed", "paid"].includes(o.payStatus) ? `<div class="cash" style="background:#e7f5ea">&#9989; <b>Online payment ho chuka hai${o.payStatus === "claimed" ? " (verify ho raha hai)" : ""}</b><br>Customer se paisa nahi lena.</div>` : `<div class="cash">Customer se lena hai: <b>&#8377;${esc(o.total)}</b><br>Dukaan ko dena hai: &#8377;${esc(o.itemsTotal)} &bull; Delivery charge: &#8377;${esc(o.deliveryCharge)}</div>`;
 
 const views = {
   async new() {
