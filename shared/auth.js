@@ -77,11 +77,14 @@ async function signup(email, password) {
       createdAt: serverTimestamp()
     });
     const docs = {};
-    for (const id of ["docMedical", "docFssai", "docOther"]) {
-      const el = document.getElementById(id);
-      if (el && el.files[0]) docs[id] = await compressImage(el.files[0]);
+    for (const k of ["Drug", "Fssai", "Gst", "Trade"]) {
+      const card = document.getElementById("card" + k);
+      if (card && card.hidden) continue;
+      const no = val("num" + k), el = document.getElementById("doc" + k);
+      if (no) docs[k.toLowerCase() + "No"] = no;
+      if (el && el.files[0]) docs[k.toLowerCase() + "Photo"] = await compressImage(el.files[0]);
     }
-    if (Object.keys(docs).length || val("licenseNo")) await setDoc(doc(db, "shopDocs", uid), { ...docs, licenseNo: val("licenseNo"), createdAt: serverTimestamp() });
+    if (Object.keys(docs).length) await setDoc(doc(db, "shopDocs", uid), { ...docs, createdAt: serverTimestamp() });
     await signOut(auth);
     form.reset();
     show("Signup ho gaya! Admin aapki dukaan approve karega, uske baad login kar paoge.", "ok");
