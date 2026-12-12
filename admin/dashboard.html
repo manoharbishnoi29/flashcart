@@ -32,6 +32,7 @@ h2{font-size:20px;margin-bottom:12px}
 button.b,.acts button{border:0;border-radius:10px;padding:10px 14px;font:inherit;font-size:13px;font-weight:700;background:var(--g);color:#fff}
 .acts button.alt{background:#eef1ee;color:var(--ink)}
 .acts button.red{background:#fdecea;color:var(--r)}
+.acts a.lnk{text-decoration:none;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:700;background:#eef1ee;color:var(--ink)}
 input,select{font:inherit;font-size:15px;padding:12px;border:1.5px solid var(--line);border-radius:12px;width:100%;background:#fff}
 .acts select{width:auto;padding:9px;font-size:13px}
 form .f{margin-bottom:10px}
@@ -128,12 +129,13 @@ const views = {
       <p>&#127978; Dukaan: ${esc(x.shopName)}</p>
       <p>&#128757; Delivery boy: ${d ? esc(d.name) + " &bull; " + esc(d.phone) : "abhi koi nahi"}</p>${["accepted", "ready", "picked"].includes(x.status) ? `<div class="acts"><button data-act="track" data-id="${x.id}">&#128506; Live map dekho</button></div>` : ""}
       <p>${(x.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ")}</p>
-      <p><b>Saamaan &#8377;${esc(x.itemsTotal)} + Delivery &#8377;${esc(x.deliveryCharge)} (${esc(x.distanceKm ?? "-")} km) = &#8377;${esc(x.total)}</b> (${esc(x.payment || "cod")})</p></div>`;
+      <p><b>Saamaan &#8377;${esc(x.itemsTotal)} + Delivery &#8377;${esc(x.deliveryCharge)} (${esc(x.distanceKm ?? "-")} km) = &#8377;${esc(x.total)}</b> (${esc(x.payment || "cod")}${x.payment === "upi" ? " &bull; " + esc(x.payStatus) : ""})</p>${x.payment === "upi" && ["pending", "claimed"].includes(x.payStatus) && x.status !== "cancelled" ? `<p>UTR: <b>${esc(x.utr || "abhi nahi diya")}</b></p><div class="acts"><button data-act="payok" data-id="${x.id}">Payment mil gaya</button><button class="alt red" data-act="payfail" data-id="${x.id}">Nahi mila</button></div>` : ""}</div>`;
     }).join("");
   },
 
   async shops() {
-    const [l, users] = await Promise.all([get("shops"), get("users")]);
+    const [l, users, ords] = await Promise.all([get("shops"), get("users"), get("orders")]);
+    const due = (id) => ords.filter((o) => o.shopId === id && o.status === "delivered" && !o.settled).reduce((a, o) => a + (+o.itemsTotal || 0), 0);
     const U = Object.fromEntries(users.map((u) => [u.id, u]));
     if (!l.length) return `<h2>Dukaanein</h2><p class="empty">Abhi koi dukaan nahi hai.</p>`;
     return `<h2>Dukaanein</h2>` + l.map((s) => {
@@ -141,8 +143,10 @@ const views = {
       return `<div class="card"><div class="row"><b>${esc(s.shopName)}</b>${tag(s.status)}</div>
       <p>${esc(s.category)} &bull; ${esc(s.address)}</p>
       <p>&#128100; Owner: ${esc(U[s.id]?.name)} &bull; ${esc(U[s.id]?.phone)}<br>&#9993;&#65039; Login email: ${esc(U[s.id]?.email)}</p>
+      <p>&#128176; Payout baaki: <b>&#8377;${due(s.id)}</b> &bull; UPI: ${esc(s.upiId || "dukaandar ne nahi diya")}</p>
       <p>Plan: ${esc(s.plan || "-")} &bull; Khatam: ${fmt(s.planEnds)}${exp ? " <b style='color:#c62828'>(expire)</b>" : ""}</p>
       <div class="acts">
+        ${due(s.id) > 0 ? `${s.upiId ? `<a class="lnk" href="upi://pay?pa=${encodeURIComponent(s.upiId)}&pn=${encodeURIComponent(s.shopName)}&am=${due(s.id)}&cu=INR&tn=FlashCart%20payout">UPI se bhejo</a>` : ""}<button data-act="payout" data-id="${s.id}">Payout ho gaya</button>` : ""}
         <button class="alt" data-act="docs" data-k="shop" data-id="${s.id}">Documents dekho</button>
         ${s.status === "blocked" ? `<button data-act="unblockShop" data-id="${s.id}">Unblock</button>` : `
         <select id="p-${s.id}"><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select>
@@ -172,6 +176,7 @@ const views = {
       <div class="f"><label>Email (login ke liye)</label><input name="email" type="email" required></div>
       <div class="f"><label>Password (kam se kam 6 akshar)</label><input name="password" minlength="6" required></div>
       <div class="f"><label>Mahine ki salary (&#8377;)</label><input name="salary" type="number" min="0" required></div>
+      <div class="f"><label>Delivery boy ka UPI ID (salary bhejne ke liye, optional)</label><input name="upiId"></div>
       <div class="sec">Zaroori documents</div>
       <div class="f"><label>Driving license number</label><input name="licenseNo" required></div>
       <div class="f"><label>License ka photo</label><input name="licensePhoto" type="file" accept="image/*" required></div>
@@ -183,6 +188,7 @@ const views = {
     (l.map((u) => `<div class="card"><div class="row"><b>${esc(u.name)}</b>${tag(u.status)}</div>
       <p>${esc(u.phone)} &bull; ${esc(u.email)}</p><p>Salary: &#8377;${esc(u.salary)} / mahina</p>
       <div class="acts">
+        ${u.upiId ? `<a class="lnk" href="upi://pay?pa=${encodeURIComponent(u.upiId)}&pn=${encodeURIComponent(u.name)}&am=${esc(u.salary)}&cu=INR&tn=FlashCart%20salary">UPI se salary bhejo</a>` : ""}
         <button class="alt" data-act="docs" data-k="boy" data-id="${u.id}">Documents dekho</button>
         ${paidSet.has(u.id + "_" + monthKey()) ? `<button class="alt" disabled>Is mahine ki salary de di &#10003;</button>` : `<button data-act="paySalary" data-id="${u.id}" data-amt="${esc(u.salary)}">Salary di (${monthKey()})</button>`}
         <button class="${u.status === "blocked" ? "" : "alt red"}" data-act="toggleUser" data-id="${u.id}" data-s="${u.status}">${u.status === "blocked" ? "Unblock" : "Block"}</button>
@@ -197,6 +203,8 @@ const views = {
       <div class="f"><label>Delivery charge (&#8377; per km)</label><input name="ratePerKm" type="number" min="0" step="any" value="${esc(c.ratePerKm ?? 10)}" required></div>
       <div class="f"><label>Kam se kam delivery charge (&#8377;)</label><input name="minCharge" type="number" min="0" value="${esc(c.minCharge ?? 10)}" required></div>
       <div class="f"><label>Zyada se zyada doori (km, 0 = koi limit nahi)</label><input name="maxKm" type="number" min="0" step="any" value="${esc(c.maxKm ?? 0)}" required></div>
+      <div class="f"><label>Aapka UPI ID (customer yahin pay karega)</label><input name="upiId" value="${esc(c.upiId ?? "")}" placeholder="naam@upi"></div>
+      <div class="f"><label>UPI par dikhne wala naam</label><input name="payeeName" value="${esc(c.payeeName ?? "FlashCart")}"></div>
       <div class="f"><label>Dukaan ki monthly fee (&#8377;)</label><input name="monthlyFee" type="number" min="0" value="${esc(c.monthlyFee ?? "")}" required></div>
       <div class="f"><label>Dukaan ki yearly fee (&#8377;)</label><input name="yearlyFee" type="number" min="0" value="${esc(c.yearlyFee ?? "")}" required></div>
       <button class="b">Save karo</button></form></div>
@@ -221,10 +229,19 @@ const actions = {
   async blockShop(id) { await updateDoc(doc(db, "shops", id), { status: "blocked" }); await updateDoc(doc(db, "users", id), { status: "blocked" }); },
   async unblockShop(id) { await updateDoc(doc(db, "shops", id), { status: "approved" }); await updateDoc(doc(db, "users", id), { status: "active" }); },
   track(id) { openTrack(id); },
+  async payok(id) { await updateDoc(doc(db, "orders", id), { payStatus: "paid" }); },
+  async payfail(id) { await updateDoc(doc(db, "orders", id), { payStatus: "failed" }); },
+  async payout(id) {
+    const o = (await get("orders")).filter((x) => x.shopId === id && x.status === "delivered" && !x.settled);
+    const amt = o.reduce((a, x) => a + (+x.itemsTotal || 0), 0);
+    if (!amt || !confirm("Rs " + amt + " ka payout ho gaya? " + o.length + " order settled mark honge.")) return;
+    const ref = await addDoc(collection(db, "payouts"), { shopId: id, amount: amt, orderIds: o.map((x) => x.id), createdAt: serverTimestamp() });
+    await Promise.all(o.map((x) => updateDoc(doc(db, "orders", x.id), { settled: true, payoutId: ref.id })));
+  },
   async docs(id, el) {
     const s = await getDoc(doc(db, el.dataset.k === "boy" ? "kyc" : "shopDocs", id));
     if (!s.exists()) throw { message: "Koi document upload nahi hua" };
-    const L = { selfPhoto: "Delivery boy ka photo", licensePhoto: "License ka photo", aadhaarPhoto: "Aadhaar ka photo", docMedical: "Medical / Drug certificate", docFssai: "FSSAI certificate", docOther: "Dusra document", licenseNo: "License number", aadhaarNo: "Aadhaar number" };
+    const L = { selfPhoto: "Delivery boy ka photo", licensePhoto: "License ka photo", aadhaarPhoto: "Aadhaar ka photo", licenseNo: "License number", aadhaarNo: "Aadhaar number", drugNo: "Drug License number", drugPhoto: "Drug License photo", fssaiNo: "FSSAI number", fssaiPhoto: "FSSAI photo", gstNo: "GST number", gstPhoto: "GST photo", tradeNo: "Shop / Trade licence number", tradePhoto: "Shop / Trade licence photo" };
     const ov = document.createElement("div");
     ov.style.cssText = "position:fixed;inset:0;z-index:60;background:#fff;overflow:auto;padding:16px;font-family:inherit";
     const top = document.createElement("div"); top.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-weight:800";
@@ -266,7 +283,7 @@ document.addEventListener("click", async (e) => {
 
 const forms = {
   async cfg(f) {
-    await setDoc(doc(db, "settings", "config"), { ratePerKm: +f.ratePerKm.value, minCharge: +f.minCharge.value, maxKm: +f.maxKm.value, monthlyFee: +f.monthlyFee.value, yearlyFee: +f.yearlyFee.value }, { merge: true });
+    await setDoc(doc(db, "settings", "config"), { ratePerKm: +f.ratePerKm.value, minCharge: +f.minCharge.value, maxKm: +f.maxKm.value, upiId: f.upiId.value.trim(), payeeName: f.payeeName.value.trim(), monthlyFee: +f.monthlyFee.value, yearlyFee: +f.yearlyFee.value }, { merge: true });
   },
   async area(f) { await addDoc(collection(db, "areas"), { name: f.name.value.trim(), active: true }); },
   async addBoy(f) {
@@ -282,7 +299,7 @@ const forms = {
       const c = await createUserWithEmailAndPassword(getAuth(app2), f.email.value.trim(), f.password.value);
       await setDoc(doc(db, "users", c.user.uid), {
         name: f.name.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(),
-        role: "delivery", status: "active", salary: +f.salary.value, createdAt: serverTimestamp()
+        role: "delivery", status: "active", salary: +f.salary.value, upiId: f.upiId.value.trim(), createdAt: serverTimestamp()
       });
       await setDoc(doc(db, "kyc", c.user.uid), { licenseNo: f.licenseNo.value.trim(), aadhaarNo: f.aadhaarNo.value.trim(), ...imgs, createdAt: serverTimestamp() });
     } finally { await deleteApp(app2); }
