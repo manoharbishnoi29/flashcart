@@ -107,7 +107,8 @@ const views = {
       <p>${esc(fmt(o.createdAt))} &bull; ${esc(o.customerName || "Customer")}</p>
       <div class="items">${(o.items || []).map((i) => `<div><span>${esc(i.name)} &times; ${esc(i.qty)}</span><span>&#8377;${esc(i.price * i.qty)}</span></div>`).join("")}
       <div class="tot row"><span>Aapka paisa (products)</span><span>&#8377;${esc(o.itemsTotal)}</span></div></div>
-      <div class="acts">${o.status === "picked" ? `<button class="alt" data-act="track" data-id="${o.id}">&#128506; Delivery boy kahan hai</button>` : ""}${(NEXT[o.status] || []).map(([s, t, c]) => `<button class="${c || ""}" data-act="status" data-id="${o.id}" data-s="${s}">${t}</button>`).join("")}</div></div>`).join("");
+      <p>${o.payment === "upi" ? (o.payStatus === "paid" ? "Online paid" : o.payStatus === "claimed" ? "Online pay kiya (verify ho raha hai)" : "Online payment baaki hai, pay hone ka wait karo") : "Cash on delivery"}</p>
+      <div class="acts">${o.status === "picked" ? `<button class="alt" data-act="track" data-id="${o.id}">&#128506; Delivery boy kahan hai</button>` : ""}${(NEXT[o.status] || []).map(([s, t, c]) => `<button class="${c || ""}" ${o.payment === "upi" && o.payStatus === "pending" && s === "accepted" ? "disabled" : ""} data-act="status" data-id="${o.id}" data-s="${s}">${t}</button>`).join("")}</div></div>`).join("");
   },
 
   async products() {
@@ -129,12 +130,15 @@ const views = {
   async shop() {
     const o = (await mine("orders")).filter((x) => x.status === "delivered");
     const total = o.reduce((a, x) => a + (+x.itemsTotal || 0), 0);
+    const due = o.filter((x) => !x.settled).reduce((a, x) => a + (+x.itemsTotal || 0), 0);
     const ok = planOk();
     return `<h2>Meri dukaan</h2>
     <div class="stat"><b>&#8377;${total}</b><span>Ab tak ki bikri (delivered orders)</span></div>
+    <div class="stat"><b>&#8377;${due}</b><span>Payout baaki (Admin UPI par bhejega)</span></div>
     <div class="card"><div class="row"><b>${esc(shop.shopName)}</b>${tag(shop.status)}</div>
       <p>${esc(shop.category)} &bull; ${esc(shop.address)}</p>
       <p>Plan: ${esc(shop.plan || "-")} &bull; Khatam hone ki date: ${fmt(shop.planEnds)}${shop.planEnds && !ok && shop.status === "approved" ? " <b style='color:#c62828'>(expire ho gaya)</b>" : ""}</p>
+      <p>&#128179; Payout UPI ID: ${esc(shop.upiId || "set nahi hai")}</p><div class="acts"><button class="alt" data-act="setUpi">UPI ID badlo</button></div>
       <p>&#128205; Dukaan ki location: ${shop.lat ? "set hai &#10003;" : "<b style='color:#c62828'>abhi set nahi hai</b>"}</p><div class="acts"><button class="alt" data-act="setLoc">Dukaan par khade ho kar location set karo</button></div>
       ${ok ? `<div class="acts"><button data-act="open" data-s="${shop.isOpen !== false}">${shop.isOpen !== false ? "Dukaan abhi KHULI hai (band karo)" : "Dukaan abhi BAND hai (kholo)"}</button></div>` : `<p>Plan renew karne ke liye Admin se sampark karo.</p>`}
     </div>`;
@@ -143,6 +147,11 @@ const views = {
 
 const actions = {
   track(id) { openTrack(id); },
+  async setUpi() {
+    const v = (prompt("Apna UPI ID (jaise naam@upi)", shop.upiId || "") || "").trim();
+    if (!/^[\w.\-]{2,}@[\w]{2,}$/.test(v)) throw { message: "UPI ID sahi nahi hai" };
+    await updateDoc(doc(db, "shops", uid), { upiId: v }); shop.upiId = v;
+  },
   setLoc() {
     return new Promise((ok, no) => navigator.geolocation.getCurrentPosition(async (p) => {
       try { await updateDoc(doc(db, "shops", uid), { lat: p.coords.latitude, lng: p.coords.longitude }); shop.lat = p.coords.latitude; shop.lng = p.coords.longitude; ok(); }
