@@ -95,6 +95,23 @@ onAuthStateChanged(auth, async (u) => {
 $("#out").onclick = async () => { await signOut(auth); location.href = "login.html"; };
 $("#nav").onclick = (e) => { const b = e.target.closest("button"); if (b) { tab = b.dataset.t; curShop = null; render(); } };
 
+const hav = (a, b, c, d) => { const t = (x) => (x * Math.PI) / 180, R = 6371, p = t(c - a), q = t(d - b); const h = Math.sin(p / 2) ** 2 + Math.cos(t(a)) * Math.cos(t(c)) * Math.sin(q / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+function calcDelivery() {
+  const sh = (shopsCache || []).find((x) => x.id === cart.shopId);
+  if (!sh || sh.lat == null) return { err: "Is dukaan ne apni location set nahi ki, abhi order nahi ho sakta" };
+  if (!pick) return { err: "Pehle map par apni location chuno" };
+  const km = hav(sh.lat, sh.lng, pick.lat, pick.lng), max = +cfg.maxKm || 0;
+  if (max && km > max) return { err: `Aap dukaan se ${km.toFixed(1)} km door ho (max ${max} km)` };
+  return { km, charge: Math.max(+cfg.minCharge || 0, Math.round(km * (+cfg.ratePerKm || 0))) };
+}
+function updateTotals() {
+  if (!$("#dcv")) return;
+  const r = calcDelivery(), s = sub(), b = $("#obtn");
+  if (r.err) { $("#dkm").textContent = ""; $("#dcv").textContent = "-"; $("#tot").textContent = "-"; b.disabled = true; b.textContent = r.err; return; }
+  $("#dkm").textContent = "(" + r.km.toFixed(1) + " km)";
+  $("#dcv").innerHTML = "&#8377;" + r.charge; $("#tot").innerHTML = "&#8377;" + (s + r.charge);
+  b.disabled = false; b.innerHTML = "Order karo &bull; &#8377;" + (s + r.charge);
+}
 let pick = null, pmap, pmark, autoTried = false;
 async function initPicker() {
   if (!$("#pmap")) return;
@@ -109,9 +126,10 @@ async function initPicker() {
     if (pmark) pmark.setLatLng([lat, lng]);
     else { pmark = L.marker([lat, lng], { draggable: true }).addTo(pmap); pmark.on("dragend", () => { const p = pmark.getLatLng(); pick = { lat: p.lat, lng: p.lng }; }); }
     if (zoom) pmap.setView([lat, lng], zoom);
-    $("#ploc").textContent = "\u2713 Location chun li gayi. Pin ko drag karke sahi jagah laga sakte ho.";
+    $("#ploc").textContent = "\u2713 Location chun li gayi. Pin ko drag karke sahi jagah laga sakte ho."; updateTotals();
   };
   if (pick) set(pick.lat, pick.lng);
+  updateTotals();
   pmap.on("click", (e) => set(e.latlng.lat, e.latlng.lng));
   const gps = () => navigator.geolocation.getCurrentPosition((p) => set(p.coords.latitude, p.coords.longitude, 17), () => toast("GPS permission do, ya map par tap karke pin lagao"), { enableHighAccuracy: true, timeout: 15000 });
   $("#pgps").onclick = gps;
@@ -156,14 +174,14 @@ const views = {
     const dc = +cfg.deliveryCharge || 0, s = sub();
     return `<h2>Cart &mdash; ${esc(cart.shopName)}</h2>` +
       Object.entries(cart.items).map(([id, i]) => `<div class="card row"><div><b>${esc(i.name)}</b><p>${esc(i.unit)} &bull; &#8377;${esc(i.price)}</p></div>${stepper({ id })}</div>`).join("") +
-      `<div class="card sum"><div><span>Saamaan ka total</span><span>&#8377;${s}</span></div><div><span>Delivery charge</span><span>&#8377;${dc}</span></div><div class="t"><span>Kul dena hai</span><span>&#8377;${s + dc}</span></div></div>
+      `<div class="card sum"><div><span>Saamaan ka total</span><span>&#8377;${s}</span></div><div><span>Delivery charge <small id="dkm"></small></span><span id="dcv">-</span></div><div class="t"><span>Kul dena hai</span><span id="tot">-</span></div></div>
       <div class="card"><form data-form="order">
         ${areas.length ? `<div class="f"><label>Aapka area</label><select name="area" required><option value="">Area chuno</option>${areas.map((a) => `<option>${esc(a.name)}</option>`).join("")}</select></div>` : ""}
         <div class="f"><label>Delivery location (map par pin lagao) *</label><div id="pmap" style="height:240px;border-radius:12px;z-index:0"></div>
           <button type="button" id="pgps" class="add" style="margin-top:8px;width:100%">&#128205; Meri abhi ki location lo (GPS)</button><p id="ploc" style="margin-top:6px">Map par tap karke apne ghar ki jagah chuno.</p></div>
         <div class="f"><label>Ghar number / landmark</label><textarea name="address" placeholder="Ghar number, gali, landmark" required></textarea></div>
         <p>Payment: Cash on delivery (saamaan lete waqt dena)</p>
-        <button class="big">Order karo &bull; &#8377;${s + dc}</button></form></div>`;
+        <button class="big" id="obtn" disabled>Location chuno</button></form></div>`;
   },
 
   async orders() {
@@ -221,11 +239,11 @@ document.addEventListener("submit", async (e) => {
   const btn = f.querySelector("button");
   btn.disabled = true;
   try {
-    const dc = +cfg.deliveryCharge || 0, s = sub();
-    if (!pick) throw { message: "Pehle map par delivery location chuno" };
+    const r = calcDelivery(); if (r.err) throw { message: r.err };
+    const dc = r.charge, s = sub();
     const sh = (shopsCache || []).find((x) => x.id === cart.shopId);
     await addDoc(collection(db, "orders"), {
-      lat: pick.lat, lng: pick.lng, shopLat: sh?.lat ?? null, shopLng: sh?.lng ?? null,
+      distanceKm: +r.km.toFixed(2), lat: pick.lat, lng: pick.lng, shopLat: sh?.lat ?? null, shopLng: sh?.lng ?? null,
       customerId: uid, customerName: me.name, customerPhone: me.phone,
       shopId: cart.shopId, shopName: cart.shopName,
       items: Object.values(cart.items).map((i) => ({ name: i.name, price: i.price, qty: i.qty })),
