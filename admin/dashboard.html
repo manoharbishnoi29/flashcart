@@ -67,6 +67,7 @@ import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.
 import { collection, getDocs, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 import { openTrack } from "../shared/track.js";
+import { compressImage } from "../shared/img.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "show"; setTimeout(() => (e.className = ""), 2800); };
@@ -127,7 +128,7 @@ const views = {
       <p>&#127978; Dukaan: ${esc(x.shopName)}</p>
       <p>&#128757; Delivery boy: ${d ? esc(d.name) + " &bull; " + esc(d.phone) : "abhi koi nahi"}</p>${["accepted", "ready", "picked"].includes(x.status) ? `<div class="acts"><button data-act="track" data-id="${x.id}">&#128506; Live map dekho</button></div>` : ""}
       <p>${(x.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ")}</p>
-      <p><b>Saamaan &#8377;${esc(x.itemsTotal)} + Delivery &#8377;${esc(x.deliveryCharge)} = &#8377;${esc(x.total)}</b> (${esc(x.payment || "cod")})</p></div>`;
+      <p><b>Saamaan &#8377;${esc(x.itemsTotal)} + Delivery &#8377;${esc(x.deliveryCharge)} (${esc(x.distanceKm ?? "-")} km) = &#8377;${esc(x.total)}</b> (${esc(x.payment || "cod")})</p></div>`;
     }).join("");
   },
 
@@ -142,6 +143,7 @@ const views = {
       <p>&#128100; Owner: ${esc(U[s.id]?.name)} &bull; ${esc(U[s.id]?.phone)}<br>&#9993;&#65039; Login email: ${esc(U[s.id]?.email)}</p>
       <p>Plan: ${esc(s.plan || "-")} &bull; Khatam: ${fmt(s.planEnds)}${exp ? " <b style='color:#c62828'>(expire)</b>" : ""}</p>
       <div class="acts">
+        <button class="alt" data-act="docs" data-k="shop" data-id="${s.id}">Documents dekho</button>
         ${s.status === "blocked" ? `<button data-act="unblockShop" data-id="${s.id}">Unblock</button>` : `
         <select id="p-${s.id}"><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select>
         <button data-act="approve" data-id="${s.id}">${s.status === "approved" ? "Renew" : "Approve"}</button>
@@ -170,11 +172,18 @@ const views = {
       <div class="f"><label>Email (login ke liye)</label><input name="email" type="email" required></div>
       <div class="f"><label>Password (kam se kam 6 akshar)</label><input name="password" minlength="6" required></div>
       <div class="f"><label>Mahine ki salary (&#8377;)</label><input name="salary" type="number" min="0" required></div>
+      <div class="sec">Zaroori documents</div>
+      <div class="f"><label>Driving license number</label><input name="licenseNo" required></div>
+      <div class="f"><label>License ka photo</label><input name="licensePhoto" type="file" accept="image/*" required></div>
+      <div class="f"><label>Aadhaar number (12 digit)</label><input name="aadhaarNo" inputmode="numeric" maxlength="12" required></div>
+      <div class="f"><label>Aadhaar card ka photo</label><input name="aadhaarPhoto" type="file" accept="image/*" required></div>
+      <div class="f"><label>Delivery boy ka apna photo</label><input name="selfPhoto" type="file" accept="image/*" required></div>
       <button class="b">Delivery boy banao</button></form></div>
     <div class="sec">Saare delivery boy (${l.length})</div>` +
     (l.map((u) => `<div class="card"><div class="row"><b>${esc(u.name)}</b>${tag(u.status)}</div>
       <p>${esc(u.phone)} &bull; ${esc(u.email)}</p><p>Salary: &#8377;${esc(u.salary)} / mahina</p>
       <div class="acts">
+        <button class="alt" data-act="docs" data-k="boy" data-id="${u.id}">Documents dekho</button>
         ${paidSet.has(u.id + "_" + monthKey()) ? `<button class="alt" disabled>Is mahine ki salary de di &#10003;</button>` : `<button data-act="paySalary" data-id="${u.id}" data-amt="${esc(u.salary)}">Salary di (${monthKey()})</button>`}
         <button class="${u.status === "blocked" ? "" : "alt red"}" data-act="toggleUser" data-id="${u.id}" data-s="${u.status}">${u.status === "blocked" ? "Unblock" : "Block"}</button>
       </div></div>`).join("") || `<p class="empty">Abhi koi delivery boy nahi hai.</p>`);
@@ -185,7 +194,9 @@ const views = {
     const c = cfgSnap.exists() ? cfgSnap.data() : {};
     return `<h2>Settings</h2>
     <div class="card"><form data-form="cfg">
-      <div class="f"><label>Delivery charge (&#8377; per order)</label><input name="deliveryCharge" type="number" min="0" value="${esc(c.deliveryCharge ?? "")}" required></div>
+      <div class="f"><label>Delivery charge (&#8377; per km)</label><input name="ratePerKm" type="number" min="0" step="any" value="${esc(c.ratePerKm ?? 10)}" required></div>
+      <div class="f"><label>Kam se kam delivery charge (&#8377;)</label><input name="minCharge" type="number" min="0" value="${esc(c.minCharge ?? 10)}" required></div>
+      <div class="f"><label>Zyada se zyada doori (km, 0 = koi limit nahi)</label><input name="maxKm" type="number" min="0" step="any" value="${esc(c.maxKm ?? 0)}" required></div>
       <div class="f"><label>Dukaan ki monthly fee (&#8377;)</label><input name="monthlyFee" type="number" min="0" value="${esc(c.monthlyFee ?? "")}" required></div>
       <div class="f"><label>Dukaan ki yearly fee (&#8377;)</label><input name="yearlyFee" type="number" min="0" value="${esc(c.yearlyFee ?? "")}" required></div>
       <button class="b">Save karo</button></form></div>
@@ -210,6 +221,25 @@ const actions = {
   async blockShop(id) { await updateDoc(doc(db, "shops", id), { status: "blocked" }); await updateDoc(doc(db, "users", id), { status: "blocked" }); },
   async unblockShop(id) { await updateDoc(doc(db, "shops", id), { status: "approved" }); await updateDoc(doc(db, "users", id), { status: "active" }); },
   track(id) { openTrack(id); },
+  async docs(id, el) {
+    const s = await getDoc(doc(db, el.dataset.k === "boy" ? "kyc" : "shopDocs", id));
+    if (!s.exists()) throw { message: "Koi document upload nahi hua" };
+    const L = { selfPhoto: "Delivery boy ka photo", licensePhoto: "License ka photo", aadhaarPhoto: "Aadhaar ka photo", docMedical: "Medical / Drug certificate", docFssai: "FSSAI certificate", docOther: "Dusra document", licenseNo: "License number", aadhaarNo: "Aadhaar number" };
+    const ov = document.createElement("div");
+    ov.style.cssText = "position:fixed;inset:0;z-index:60;background:#fff;overflow:auto;padding:16px;font-family:inherit";
+    const top = document.createElement("div"); top.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-weight:800";
+    top.textContent = "Documents";
+    const x = document.createElement("button"); x.textContent = "Band karo"; x.style.cssText = "border:0;background:#eee;border-radius:10px;padding:8px 14px;font:inherit";
+    x.onclick = () => ov.remove(); top.append(x); ov.append(top);
+    Object.entries(s.data()).forEach(([k, v]) => {
+      if (k === "createdAt" || !v) return;
+      const p = document.createElement("p"); p.style.cssText = "margin:10px 0 4px;font-size:13px;font-weight:700";
+      p.textContent = (L[k] || k) + (typeof v === "string" && !v.startsWith("data:") ? ": " + (k === "aadhaarNo" ? "XXXX XXXX " + v.slice(-4) : v) : "");
+      ov.append(p);
+      if (typeof v === "string" && v.startsWith("data:image/")) { const i = document.createElement("img"); i.src = v; i.style.cssText = "max-width:100%;border-radius:12px;border:1px solid #ddd"; ov.append(i); }
+    });
+    document.body.append(ov);
+  },
   async payReq(id) {
     const r = (await getDoc(doc(db, "salaryRequests", id))).data();
     if (!confirm(r.name + " ko salary de di?")) return;
@@ -236,11 +266,17 @@ document.addEventListener("click", async (e) => {
 
 const forms = {
   async cfg(f) {
-    await setDoc(doc(db, "settings", "config"), { deliveryCharge: +f.deliveryCharge.value, monthlyFee: +f.monthlyFee.value, yearlyFee: +f.yearlyFee.value }, { merge: true });
+    await setDoc(doc(db, "settings", "config"), { ratePerKm: +f.ratePerKm.value, minCharge: +f.minCharge.value, maxKm: +f.maxKm.value, monthlyFee: +f.monthlyFee.value, yearlyFee: +f.yearlyFee.value }, { merge: true });
   },
   async area(f) { await addDoc(collection(db, "areas"), { name: f.name.value.trim(), active: true }); },
   async addBoy(f) {
     if (!/^[6-9]\d{9}$/.test(f.phone.value.trim())) throw { message: "10 digit ka sahi mobile number daalo" };
+    if (!/^\d{12}$/.test(f.aadhaarNo.value.trim())) throw { message: "Aadhaar number 12 digit ka hona chahiye" };
+    const imgs = {};
+    for (const k of ["selfPhoto", "licensePhoto", "aadhaarPhoto"]) {
+      if (!f[k].files[0]) throw { message: "Teeno photo zaroori hain" };
+      imgs[k] = await compressImage(f[k].files[0]);
+    }
     const app2 = initializeApp(auth.app.options, "sec" + Date.now());
     try {
       const c = await createUserWithEmailAndPassword(getAuth(app2), f.email.value.trim(), f.password.value);
@@ -248,6 +284,7 @@ const forms = {
         name: f.name.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(),
         role: "delivery", status: "active", salary: +f.salary.value, createdAt: serverTimestamp()
       });
+      await setDoc(doc(db, "kyc", c.user.uid), { licenseNo: f.licenseNo.value.trim(), aadhaarNo: f.aadhaarNo.value.trim(), ...imgs, createdAt: serverTimestamp() });
     } finally { await deleteApp(app2); }
   }
 };
