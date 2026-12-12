@@ -9,6 +9,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared/style.css">
+<style>
+.dsec{margin:8px 0 10px}.dh{font-weight:800;font-size:16px;display:flex;align-items:center;gap:8px}
+.pill{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;background:#fff3e0;color:var(--accent);padding:3px 8px;border-radius:99px;margin-left:4px}
+.dsub{font-size:13px;color:var(--muted);margin:4px 0 6px;line-height:1.5}
+.dc{border:1.5px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px;background:linear-gradient(135deg,#fff,#fff6ee)}
+.dc[hidden]{display:none}
+.dt{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.dt i{font-style:normal;font-size:24px;width:46px;height:46px;border-radius:14px;background:color-mix(in srgb,var(--accent) 14%,white);display:grid;place-items:center;flex:none}
+.dt b{display:block;font-size:15px}.dt small{color:var(--muted);font-size:12px}
+.up{display:block;border:1.5px dashed var(--accent);border-radius:14px;padding:14px;text-align:center;font-size:13px;font-weight:600;color:var(--accent);cursor:pointer;margin-top:8px;background:#fff}
+</style>
 </head>
 <body class="role-seller">
 <div class="hero">
@@ -28,11 +39,32 @@
     <div class="field"><label for="email">Email</label><input id="email" type="email" placeholder="aap@example.com" required autocomplete="email"></div>
     <div class="field"><label for="password">Password</label><div class="pw"><input id="password" type="password" placeholder="Kam se kam 6 akshar" required minlength="6" autocomplete="new-password"><button type="button">Show</button></div></div>
     <div class="field"><label for="confirm">Password dobara</label><div class="pw"><input id="confirm" type="password" placeholder="Same password" required minlength="6" autocomplete="new-password"><button type="button">Show</button></div></div>
-    <div class="f"><label>Documents (optional, baad mein bhi de sakte ho)</label></div>
-    <div class="f"><label for="licenseNo">License / FSSAI / GST number (optional)</label><input id="licenseNo" type="text" placeholder="Jo bhi lagu ho"></div>
-    <div class="f"><label for="docMedical">Medical / Drug license certificate (medical shop ke liye)</label><input id="docMedical" type="file" accept="image/*"></div>
-    <div class="f"><label for="docFssai">FSSAI certificate (khane ke saamaan ke liye)</label><input id="docFssai" type="file" accept="image/*"></div>
-    <div class="f"><label for="docOther">Dusra document (GST, shop licence aadi)</label><input id="docOther" type="file" accept="image/*"></div>
+    <div class="dsec"><div class="dh">Documents <span class="pill">optional</span></div>
+      <p class="dsub" id="docHint">Pehle dukaan ki category chuno. Uske hisaab se zaroori documents yahan dikhenge. Abhi na ho to baad mein bhi de sakte ho.</p></div>
+    <div id="cardDrug" class="dc" hidden>
+      <div class="dt"><i>&#128138;</i><div><b>Drug License <span class="pill">optional</span></b><small>Medical / dawai ki dukaan ke liye</small></div></div>
+      <input id="numDrug" type="text" placeholder="Drug licence number" autocomplete="off">
+      <label class="up" for="docDrug"><span id="nmDrug">Photo / certificate upload karo</span></label>
+      <input id="docDrug" type="file" accept="image/*" hidden>
+    </div>
+    <div id="cardFssai" class="dc" hidden>
+      <div class="dt"><i>&#127869;&#65039;</i><div><b>FSSAI License <span class="pill">optional</span></b><small>Khane-peene ke saamaan ke liye</small></div></div>
+      <input id="numFssai" type="text" placeholder="FSSAI licence number" autocomplete="off">
+      <label class="up" for="docFssai"><span id="nmFssai">Photo / certificate upload karo</span></label>
+      <input id="docFssai" type="file" accept="image/*" hidden>
+    </div>
+    <div id="cardGst" class="dc" hidden>
+      <div class="dt"><i>&#129534;</i><div><b>GST Number <span class="pill">optional</span></b><small>Agar aapke paas GST registration hai</small></div></div>
+      <input id="numGst" type="text" placeholder="15 akshar ka GSTIN" autocomplete="off">
+      <label class="up" for="docGst"><span id="nmGst">Photo / certificate upload karo</span></label>
+      <input id="docGst" type="file" accept="image/*" hidden>
+    </div>
+    <div id="cardTrade" class="dc" hidden>
+      <div class="dt"><i>&#127978;</i><div><b>Shop / Trade License <span class="pill">optional</span></b><small>Aapki dukaan se jude licence ke liye</small></div></div>
+      <input id="numTrade" type="text" placeholder="Licence number" autocomplete="off">
+      <label class="up" for="docTrade"><span id="nmTrade">Photo / certificate upload karo</span></label>
+      <input id="docTrade" type="file" accept="image/*" hidden>
+    </div>
     <label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;margin:6px 0 12px"><input type="checkbox" required style="width:20px;height:20px;flex:none;margin-top:1px"><span>Main <a href="../legal.html" target="_blank" style="color:var(--accent);font-weight:700">Terms aur Privacy Policy</a> padh li hai aur manta hoon. Meri location aur jankari order ke liye use hogi.</span></label>
     <button id="submitBtn" class="btn" type="submit">Register karo</button>
   </form>
@@ -40,6 +72,13 @@
   <p class="switch">Pehle se registered? <a href="login.html">Login karo</a></p>
   <p class="switch"><a href="../index.html">Doosra panel chuno</a></p>
 </main>
+<script>
+const G={Drug:["Medical / Pharmacy"],Fssai:["Kirana / Grocery","Fruits & Vegetables","Dairy & Bakery","Meat & Fish"],Trade:["Stationery","Electronics","Other"],Gst:null};
+function syncDocs(){const c=document.getElementById("category").value;for(const k in G){document.getElementById("card"+k).hidden=G[k]?!G[k].includes(c):!c;}document.getElementById("docHint").hidden=!!c;}
+document.getElementById("category").addEventListener("change",syncDocs);
+["Drug","Fssai","Gst","Trade"].forEach(k=>document.getElementById("doc"+k).addEventListener("change",e=>{const f=e.target.files[0];document.getElementById("nm"+k).textContent=f?"\u2713 "+f.name:"Photo / certificate upload karo";}));
+syncDocs();
+</script>
 <script type="module" src="../shared/auth.js"></script>
 </body>
 </html>
