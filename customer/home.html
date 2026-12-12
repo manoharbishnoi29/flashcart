@@ -102,7 +102,7 @@ function calcDelivery() {
   if (!pick) return { err: "Pehle map par apni location chuno" };
   const km = hav(sh.lat, sh.lng, pick.lat, pick.lng), max = +cfg.maxKm || 0;
   if (max && km > max) return { err: `Aap dukaan se ${km.toFixed(1)} km door ho (max ${max} km)` };
-  return { km, charge: Math.max(+cfg.minCharge || 0, Math.round(km * (+cfg.ratePerKm || 0))) };
+  return { km, charge: Math.max(+(cfg.minCharge ?? 10), Math.round(km * +(cfg.ratePerKm ?? 10))) };
 }
 function updateTotals() {
   if (!$("#dcv")) return;
@@ -180,7 +180,9 @@ const views = {
         <div class="f"><label>Delivery location (map par pin lagao) *</label><div id="pmap" style="height:240px;border-radius:12px;z-index:0"></div>
           <button type="button" id="pgps" class="add" style="margin-top:8px;width:100%">&#128205; Meri abhi ki location lo (GPS)</button><p id="ploc" style="margin-top:6px">Map par tap karke apne ghar ki jagah chuno.</p></div>
         <div class="f"><label>Ghar number / landmark</label><textarea name="address" placeholder="Ghar number, gali, landmark" required></textarea></div>
-        <p>Payment: Cash on delivery (saamaan lete waqt dena)</p>
+        <div class="f"><label>Payment ka tareeka</label>
+          <label style="display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;margin-bottom:6px"><input type="radio" name="pay" value="cod" checked style="width:auto"> Cash on delivery</label>
+          ${cfg.upiId ? `<label style="display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600"><input type="radio" name="pay" value="upi" style="width:auto"> Online (UPI) &mdash; order ke baad pay karo</label>` : ""}</div>
         <button class="big" id="obtn" disabled>Location chuno</button></form></div>`;
   },
 
@@ -193,11 +195,24 @@ const views = {
     return `<h2>Mere orders</h2>` + l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag ${esc(o.status)}">${esc(LABEL[o.status] || o.status)}</span></div>
       <p>#${esc(o.id.slice(0, 6).toUpperCase())} &bull; ${esc(toDate(o.createdAt)?.toLocaleDateString("en-IN"))}</p>
       <p>${(o.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ")}</p>
-      <p><b>Kul: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p>${["accepted", "ready", "picked"].includes(o.status) ? `<div style="margin-top:8px"><button class="add" data-act="track" data-id="${o.id}">&#128506; Live track karo</button></div>` : ""}${canC(o) ? `<div class="row" style="margin-top:8px"><button class="add" style="color:#c62828;border-color:#c62828" data-act="cancel" data-id="${o.id}">Order cancel karo</button><p>(sirf 1 minute ke andar)</p></div>` : ""}</div>`).join("");
+      <p><b>Kul: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p>${o.payment === "upi" ? payBox(o) : ""}${["accepted", "ready", "picked"].includes(o.status) ? `<div style="margin-top:8px"><button class="add" data-act="track" data-id="${o.id}">&#128506; Live track karo</button></div>` : ""}${canC(o) ? `<div class="row" style="margin-top:8px"><button class="add" style="color:#c62828;border-color:#c62828" data-act="cancel" data-id="${o.id}">Order cancel karo</button><p>(sirf 1 minute ke andar)</p></div>` : ""}</div>`).join("");
   }
 };
 
+const payBox = (o) => {
+  if (o.status === "cancelled") return "";
+  if (o.payStatus === "paid") return `<p><b style="color:#0c831f">&#10003; Online payment mil gaya</b></p>`;
+  if (o.payStatus === "claimed") return `<p>Payment verify ho raha hai (UTR ${esc(o.utr)})</p>`;
+  if (o.payStatus === "failed") return `<p style="color:#c62828"><b>Payment nahi mila.</b> Customer care se baat karo.</p>`;
+  const link = `upi://pay?pa=${encodeURIComponent(cfg.upiId)}&pn=${encodeURIComponent(cfg.payeeName || "FlashCart")}&am=${o.total}&cu=INR&tn=${encodeURIComponent("FlashCart " + o.id.slice(0, 6).toUpperCase())}`;
+  return `<div style="background:#f0fbf2;border-radius:12px;padding:10px;margin-top:8px"><b>Online pay karo: &#8377;${esc(o.total)}</b><div style="margin:8px 0"><a class="add" style="display:inline-block;text-decoration:none" href="${link}">UPI app kholo</a></div><p>Pay karne ke baad UTR / Transaction ID (12 ank) likho:</p><div class="row" style="margin-top:6px"><input id="utr-${o.id}" inputmode="numeric" maxlength="12" placeholder="UTR number"><button class="add" data-act="claim" data-id="${o.id}">Bhej do</button></div></div>`;
+};
 const actions = {
+  async claim(id) {
+    const v = ($("#utr-" + id).value || "").trim();
+    if (!/^\d{12}$/.test(v)) throw { message: "UTR 12 ank ka hona chahiye" };
+    await updateDoc(doc(db, "orders", id), { payStatus: "claimed", utr: v });
+  },
   async open(id) {
     curShop = shopsCache.find((s) => s.id === id);
     prods = (await list(query(collection(db, "products"), where("shopId", "==", id)))).filter((p) => p.inStock);
@@ -241,6 +256,7 @@ document.addEventListener("submit", async (e) => {
   try {
     const r = calcDelivery(); if (r.err) throw { message: r.err };
     const dc = r.charge, s = sub();
+    const payment = f.pay.value === "upi" && cfg.upiId ? "upi" : "cod";
     const sh = (shopsCache || []).find((x) => x.id === cart.shopId);
     await addDoc(collection(db, "orders"), {
       distanceKm: +r.km.toFixed(2), lat: pick.lat, lng: pick.lng, shopLat: sh?.lat ?? null, shopLng: sh?.lng ?? null,
@@ -249,7 +265,7 @@ document.addEventListener("submit", async (e) => {
       items: Object.values(cart.items).map((i) => ({ name: i.name, price: i.price, qty: i.qty })),
       itemsTotal: s, deliveryCharge: dc, total: s + dc,
       address: f.address.value.trim(), area: f.area ? f.area.value : "",
-      payment: "cod", status: "placed", deliveryId: null, createdAt: serverTimestamp()
+      payment, payStatus: payment === "upi" ? "pending" : "none", settled: false, status: "placed", deliveryId: null, createdAt: serverTimestamp()
     });
     cart = { shopId: null, shopName: "", items: {} }; save();
     tab = "orders"; toast("Order ho gaya!"); render();
