@@ -56,6 +56,7 @@ import { auth, db } from "../shared/firebase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { collection, getDocs, query, where, doc, getDoc, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
+import { initMenu } from "../shared/menu.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "show"; setTimeout(() => (e.className = ""), 2800); };
@@ -83,6 +84,7 @@ function gps() {
 onAuthStateChanged(auth, async (u) => {
   if (!u) return (location.href = "login.html");
   uid = u.uid;
+  initMenu({ role: "delivery", uid });
   const s = await getDoc(doc(db, "users", uid));
   if (!s.exists() || s.data().role !== "delivery" || s.data().status !== "active") { await signOut(auth); return (location.href = "login.html"); }
   me = s.data(); $("#hn").textContent = me.name;
