@@ -26,8 +26,6 @@ function show(text, type) {
 }
 function busy(on) {
   btn.disabled = on;
-  btn.dataset.label = btn.dataset.label || btn.textContent;
-  btn.textContent = on ? "Please wait..." : btn.dataset.label;
 }
 function val(id) {
   const el = document.getElementById(id);
