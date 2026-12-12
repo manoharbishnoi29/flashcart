@@ -69,6 +69,7 @@ import { collection, getDocs, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc,
 
 import { openTrack } from "../shared/track.js";
 import { compressImage } from "../shared/img.js";
+import { initMenu } from "../shared/menu.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "show"; setTimeout(() => (e.className = ""), 2800); };
@@ -84,6 +85,7 @@ onAuthStateChanged(auth, async (u) => {
   if (!u) return (location.href = "login.html");
   const s = await getDoc(doc(db, "users", u.uid));
   if (!s.exists() || s.data().role !== "admin") { await signOut(auth); return (location.href = "login.html"); }
+  initMenu({ role: "admin", uid: u.uid, onOrders: () => { tab = "orders"; render(); } });
   render();
 });
 $("#out").onclick = async () => { await signOut(auth); location.href = "login.html"; };
