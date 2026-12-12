@@ -161,6 +161,39 @@ Order cancel karna hai?|Cancel this order?|ऑर्डर रद्द कर�
 Aapka naam|Your name|आपका नाम|તમારું નામ
 10 digit number|10 digit number|10 अंकों का नंबर|10 અંકનો નંબર
 Kam se kam 6 akshar|At least 6 characters|कम से कम 6 अक्षर|ઓછામાં ઓછા 6 અક્ષર
+Profile|Profile|प्रोफ़ाइल|પ્રોફાઇલ
+Mera profile|My profile|मेरा प्रोफ़ाइल|મારી પ્રોફાઇલ
+Order history|Order history|ऑर्डर हिस्ट्री|ઓર્ડર હિસ્ટ્રી
+Payment history|Payment history|पेमेंट हिस्ट्री|પેમેન્ટ હિસ્ટ્રી
+Bhasha badlo|Change language|भाषा बदलो|ભાષા બદલો|भाषा बदळो
+Band karo|Close|बंद करो|બંધ કરો
+Ghar ka pata (optional)|Home address (optional)|घर का पता (वैकल्पिक)|ઘરનું સરનામું (વૈકલ્પિક)
+Aapka naam|Your name|आपका नाम|તમારું નામ
+Dukaan ka naam|Shop name|दुकान का नाम|દુકાનનું નામ
+Dukaan ka pata|Shop address|दुकान का पता|દુકાનનું સરનામું
+UPI ID (payout ke liye)|UPI ID (for payouts)|UPI ID (पेआउट के लिए)|UPI ID (પેઆઉટ માટે)
+UPI ID (salary ke liye)|UPI ID (for salary)|UPI ID (सैलरी के लिए)|UPI ID (પગાર માટે)
+Dukaan ki category|Shop category|दुकान की श्रेणी|દુકાનની શ્રેણી
+Mahine ki salary (₹)|Monthly salary (₹)|महीने की सैलरी (₹)|મહિનાનો પગાર (₹)
+Password badlo (email par link aayega)|Change password (link sent by email)|पासवर्ड बदलो (ईमेल पर लिंक आएगा)|પાસવર્ડ બદલો (ઇમેઇલ પર લિંક આવશે)
+Profile save ho gayi|Profile saved|प्रोफ़ाइल सेव हो गई|પ્રોફાઇલ સેવ થઈ
+Password badalne ka link email par bhej diya|Password reset link sent to your email|पासवर्ड बदलने का लिंक ईमेल पर भेज दिया|પાસવર્ડ બદલવાની લિંક ઇમેઇલ પર મોકલી
+Naam khaali nahi ho sakta|Name cannot be empty|नाम खाली नहीं हो सकता|નામ ખાલી ન હોઈ શકે
+10 digit ka sahi mobile number daalo|Enter a valid 10-digit mobile number|10 अंकों का सही मोबाइल नंबर डालो|10 અંકનો સાચો મોબાઇલ નંબર નાખો
+Koi order nahi hai.|No orders found.|कोई ऑर्डर नहीं है।|કોઈ ઓર્ડર નથી.
+Koi payment record nahi hai.|No payment records.|कोई पेमेंट रिकॉर्ड नहीं है।|કોઈ પેમેન્ટ રેકોર્ડ નથી.
+Cash diya|Cash paid|कैश दिया|કૅશ આપ્યા
+Delivery par dena hai|To pay on delivery|डिलीवरी पर देना है|ડિલિવરી પર આપવાના છે
+Online paid|Paid online|ऑनलाइन चुकाया|ઓનલાઇન ચૂકવ્યા
+Verify ho raha hai|Being verified|वेरिफ़ाई हो रहा है|વેરિફાય થઈ રહ્યું છે
+Payment baaki hai|Payment pending|पेमेंट बाकी है|પેમેન્ટ બાકી છે
+Payout baaki|Payout due|पेआउट बाकी|પેઆઉટ બાકી
+Payout mile|Payout received|पेआउट मिला|પેઆઉટ મળ્યો
+Salary mili|Salary received|सैलरी मिली|પગાર મળ્યો
+Salary diya|Salary paid|सैलरी दी|પગાર આપ્યો
+(dukaan accept karne se pehle tak)|(until the shop accepts)|(दुकान के स्वीकार करने से पहले तक)|(દુકાન સ્વીકારે તે પહેલાં સુધી)
+Online pay ho chuka hai, cancel ke liye customer care se baat karo|Already paid online, contact customer care to cancel|ऑनलाइन पेमेंट हो चुका है, रद्द करने के लिए कस्टमर केयर से बात करो|ઓનલાઇન ચૂકવણી થઈ ગઈ છે, રદ કરવા કસ્ટમર કેર સાથે વાત કરો
+Dukaan ne order accept kar liya, ab cancel nahi ho sakta|The shop has accepted the order, it can no longer be cancelled|दुकान ने ऑर्डर स्वीकार कर लिया, अब रद्द नहीं हो सकता|દુકાને ઓર્ડર સ્વીકારી લીધો છે, હવે રદ થઈ શકતો નથી
 `;
 const LANGS = { hn: "Hinglish", hi: "हिन्दी", en: "English", gu: "ગુજરાતી", mw: "मारवाड़ी" };
 const COL = { en: 0, hi: 1, gu: 2, mw: 3 };
@@ -244,4 +277,8 @@ for (const [c, n] of Object.entries(LANGS)) {
 }
 $btn.onclick = () => box.classList.toggle("o");
 box.append($btn, menu); document.body.append(box);
+window.fcLangOpen = () => {
+  box.classList.add("o");
+  setTimeout(() => document.addEventListener("click", function h(e) { if (!box.contains(e.target)) { box.classList.remove("o"); document.removeEventListener("click", h); } }), 0);
+};
 setLang(lang);
