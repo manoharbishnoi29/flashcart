@@ -66,6 +66,7 @@ import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/
 import { collection, getDocs, query, where, doc, getDoc, addDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 import { openTrack, loadLeaflet } from "../shared/track.js";
+import { initMenu } from "../shared/menu.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "show"; setTimeout(() => (e.className = ""), 2800); };
@@ -84,6 +85,7 @@ const sub = () => Object.values(cart.items).reduce((a, i) => a + i.qty * i.price
 onAuthStateChanged(auth, async (u) => {
   if (!u) return (location.href = "login.html");
   uid = u.uid;
+  initMenu({ role: "customer", uid });
   const s = await getDoc(doc(db, "users", uid));
   if (!s.exists() || s.data().role !== "customer" || s.data().status === "blocked") { await signOut(auth); return (location.href = "login.html"); }
   me = s.data();
@@ -189,13 +191,11 @@ const views = {
   async orders() {
     const l = (await list(query(collection(db, "orders"), where("customerId", "==", uid)))).sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
     if (!l.length) return `<h2>Mere orders</h2><p class="empty">Abhi tak koi order nahi diya.</p>`;
-    const canC = (o) => o.status === "placed" && toDate(o.createdAt) && Date.now() - toDate(o.createdAt) < 60000;
-    const fresh = l.filter(canC);
-    if (fresh.length) setTimeout(() => tab === "orders" && !curShop && render(), 61000 - (Date.now() - Math.min(...fresh.map((o) => toDate(o.createdAt)))));
+    const canC = (o) => o.status === "placed" && !["claimed", "paid"].includes(o.payStatus);
     return `<h2>Mere orders</h2>` + l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag ${esc(o.status)}">${esc(LABEL[o.status] || o.status)}</span></div>
       <p>#${esc(o.id.slice(0, 6).toUpperCase())} &bull; ${esc(toDate(o.createdAt)?.toLocaleDateString("en-IN"))}</p>
       <p>${(o.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ")}</p>
-      <p><b>Kul: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p>${o.payment === "upi" ? payBox(o) : ""}${["accepted", "ready", "picked"].includes(o.status) ? `<div style="margin-top:8px"><button class="add" data-act="track" data-id="${o.id}">&#128506; Live track karo</button></div>` : ""}${canC(o) ? `<div class="row" style="margin-top:8px"><button class="add" style="color:#c62828;border-color:#c62828" data-act="cancel" data-id="${o.id}">Order cancel karo</button><p>(sirf 1 minute ke andar)</p></div>` : ""}</div>`).join("");
+      <p><b>Kul: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p>${o.payment === "upi" ? payBox(o) : ""}${["accepted", "ready", "picked"].includes(o.status) ? `<div style="margin-top:8px"><button class="add" data-act="track" data-id="${o.id}">&#128506; Live track karo</button></div>` : ""}${canC(o) ? `<div class="row" style="margin-top:8px"><button class="add" style="color:#c62828;border-color:#c62828" data-act="cancel" data-id="${o.id}">Order cancel karo</button><p>(dukaan accept karne se pehle tak)</p></div>` : o.status === "placed" ? `<p>Online pay ho chuka hai, cancel ke liye customer care se baat karo</p>` : ""}</div>`).join("");
   }
 };
 
@@ -223,7 +223,7 @@ const actions = {
   async cancel(id) {
     if (!confirm("Order cancel karna hai?")) return;
     try { await updateDoc(doc(db, "orders", id), { status: "cancelled" }); }
-    catch (e) { throw e.code === "permission-denied" ? { message: "1 minute nikal gaya, ab cancel nahi ho sakta" } : e; }
+    catch (e) { throw e.code === "permission-denied" ? { message: "Dukaan ne order accept kar liya, ab cancel nahi ho sakta" } : e; }
   },
   inc(id) {
     if (curShop && cart.shopId && cart.shopId !== curShop.id && count()) {
