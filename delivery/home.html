@@ -44,7 +44,7 @@ nav button.on{color:var(--a)}
 <script src="../shared/splash.js"></script>
 </head>
 <body>
-<header><div class="brand"><span class="bolt">&#9889;</span><span id="hn">Delivery</span></div><button id="out">Logout</button></header>
+<header><div class="brand"><img src="../shared/logo.png" alt="FlashCart" style="height:24px;display:block"><span id="hn" style="font-size:13px;font-weight:700;opacity:.9;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Delivery</span></div><button id="out">Logout</button></header>
 <main id="view"><p class="empty">Loading...</p></main>
 <nav id="nav">
 <button data-t="new"><i>&#128276;</i>Naye orders</button>
@@ -135,7 +135,8 @@ const views = {
       .sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
     const m = new Date().toISOString().slice(0, 7);
     const thisM = l.filter((o) => toDate(o.createdAt)?.toISOString().slice(0, 7) === m).length;
-    const rq = await getDoc(doc(db, "salaryRequests", uid + "_" + m));
+    let rq = { exists: () => false };
+    try { rq = await getDoc(doc(db, "salaryRequests", uid + "_" + m)); } catch (e) {}
     const ask = rq.exists() ? `<div class="card"><b>${rq.data().status === "paid" ? "&#9989; Is mahine ki salary mil chuki hai" : "&#8987; Salary request Admin ko bhej di gayi hai"}</b></div>`
       : `<button class="ref" data-act="askSalary">&#128176; Is mahine ki salary maango</button>`;
     return `<h2>Ho gayi deliveries</h2>${ask}<div class="stat"><div><b>${thisM}</b><span>Is mahine</span></div><div><b>${l.length}</b><span>Ab tak kul</span></div></div>` +
