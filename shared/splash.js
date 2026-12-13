@@ -1,4 +1,6 @@
 (function () {
+  var me = document.currentScript.src;
+  if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register(me.replace(/shared\/splash\.js.*$/, "sw.js")).catch(function () {}); } catch (e) {} }
   try {
     if (sessionStorage.getItem("fc_splash")) return;
     sessionStorage.setItem("fc_splash", "1");
