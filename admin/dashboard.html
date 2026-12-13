@@ -47,9 +47,11 @@ nav button.on{color:var(--g)}
 .empty{text-align:center;color:var(--mut);padding:30px 0;font-size:14px}
 .sec{margin:18px 0 8px;font-size:15px;font-weight:800}
 </style>
+<link rel="icon" href="../shared/icon-192.png">
+<script src="../shared/splash.js"></script>
 </head>
 <body>
-<header><div class="brand"><span class="bolt">&#9889;</span>FlashCart <small>Admin</small></div><button id="out">Logout</button></header>
+<header><div class="brand"><img src="../shared/logo.png" alt="FlashCart" style="height:30px;display:block"> <small>Admin</small></div><button id="out">Logout</button></header>
 <main id="view"><p class="empty">Loading...</p></main>
 <nav id="nav">
 <button data-t="home"><i>&#128202;</i>Home</button>
@@ -70,6 +72,7 @@ import { collection, getDocs, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc,
 import { openTrack } from "../shared/track.js";
 import { compressImage } from "../shared/img.js";
 import { initMenu } from "../shared/menu.js";
+import { initNotify } from "../shared/notify.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "show"; setTimeout(() => (e.className = ""), 2800); };
@@ -86,6 +89,8 @@ onAuthStateChanged(auth, async (u) => {
   const s = await getDoc(doc(db, "users", u.uid));
   if (!s.exists() || s.data().role !== "admin") { await signOut(auth); return (location.href = "login.html"); }
   initMenu({ role: "admin", uid: u.uid, onOrders: () => { tab = "orders"; render(); } });
+  initNotify({ role: "admin", uid: u.uid });
+  window.addEventListener("fc:orders", () => { if (["home", "orders", "shops"].includes(tab)) render(); });
   render();
 });
 $("#out").onclick = async () => { await signOut(auth); location.href = "login.html"; };
