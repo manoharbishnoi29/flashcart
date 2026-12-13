@@ -47,6 +47,8 @@ nav button.on{color:var(--a)}
 .empty{text-align:center;color:var(--mut);padding:30px 0;font-size:14px}
 .sec{margin:18px 0 8px;font-size:15px;font-weight:800}
 </style>
+<link rel="icon" href="../shared/icon-192.png">
+<script src="../shared/splash.js"></script>
 </head>
 <body>
 <header><div class="brand"><span class="bolt">&#9889;</span><span id="sn">Meri dukaan</span></div><button id="out">Logout</button></header>
@@ -65,6 +67,7 @@ import { collection, getDocs, query, where, doc, getDoc, updateDoc, addDoc, dele
 
 import { openTrack } from "../shared/track.js";
 import { initMenu } from "../shared/menu.js";
+import { initNotify } from "../shared/notify.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "show"; setTimeout(() => (e.className = ""), 2800); };
@@ -78,6 +81,8 @@ onAuthStateChanged(auth, async (u) => {
   if (!u) return (location.href = "login.html");
   uid = u.uid;
   initMenu({ role: "seller", uid });
+  initNotify({ role: "seller", uid });
+  window.addEventListener("fc:orders", () => { if (tab === "orders") render(); });
   const [us, sh] = await Promise.all([getDoc(doc(db, "users", uid)), getDoc(doc(db, "shops", uid))]);
   if (!us.exists() || us.data().role !== "seller" || !sh.exists()) { await signOut(auth); return (location.href = "login.html"); }
   shop = sh.data();
