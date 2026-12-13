@@ -56,6 +56,7 @@ export function initMenu({ role, uid, onOrders }) {
 <button class="i" data-m="o">📦 <span>Order history</span></button>
 <button class="i" data-m="y">💳 <span>Payment history</span></button>
 <button class="i" data-m="l">🌐 <span>Bhasha badlo</span></button>
+<button class="i" data-m="s">🔔 <span>Sound aur notification</span></button>
 <button class="i" data-m="t">📄 <span>Terms, Privacy & Policies</span></button>
 <button class="i" data-m="x">🚪 <span>Logout</span></button></aside>`;
   document.body.append(dr);
@@ -153,6 +154,7 @@ export function initMenu({ role, uid, onOrders }) {
     else if (m === "o") orders();
     else if (m === "y") payments();
     else if (m === "l") window.fcLangOpen && window.fcLangOpen();
+    else if (m === "s") window.fcMuteToggle && window.fcMuteToggle();
     else if (m === "t") location.href = "../legal.html";
     else if (m === "x") { await signOut(auth); location.href = "login.html"; }
   }));
