@@ -194,6 +194,23 @@ Salary diya|Salary paid|सैलरी दी|પગાર આપ્યો
 (dukaan accept karne se pehle tak)|(until the shop accepts)|(दुकान के स्वीकार करने से पहले तक)|(દુકાન સ્વીકારે તે પહેલાં સુધી)
 Online pay ho chuka hai, cancel ke liye customer care se baat karo|Already paid online, contact customer care to cancel|ऑनलाइन पेमेंट हो चुका है, रद्द करने के लिए कस्टमर केयर से बात करो|ઓનલાઇન ચૂકવણી થઈ ગઈ છે, રદ કરવા કસ્ટમર કેર સાથે વાત કરો
 Dukaan ne order accept kar liya, ab cancel nahi ho sakta|The shop has accepted the order, it can no longer be cancelled|दुकान ने ऑर्डर स्वीकार कर लिया, अब रद्द नहीं हो सकता|દુકાને ઓર્ડર સ્વીકારી લીધો છે, હવે રદ થઈ શકતો નથી
+Naya order aaya!|New order received!|नया ऑर्डर आया!|નવો ઓર્ડર આવ્યો!|नूंवो ऑर्डर आयो!
+Naya order ready hai!|New order is ready!|नया ऑर्डर तैयार है!|નવો ઓર્ડર તૈયાર છે!
+Dukaan ne aapka order accept kar liya|The shop accepted your order|दुकान ने आपका ऑर्डर स्वीकार कर लिया|દુકાને તમારો ઓર્ડર સ્વીકારી લીધો
+Aapka order pack ho gaya|Your order is packed|आपका ऑर्डर पैक हो गया|તમારો ઓર્ડર પૅક થઈ ગયો
+Delivery boy order le kar nikal gaya|Delivery boy is on the way|डिलीवरी बॉय ऑर्डर लेकर निकल गया|ડિલિવરી બૉય ઓર્ડર લઈને નીકળી ગયો
+Aapka order deliver ho gaya|Your order has been delivered|आपका ऑर्डर डिलीवर हो गया|તમારો ઓર્ડર ડિલિવર થઈ ગયો
+Payment nahi mila, customer care se baat karo|Payment not received, contact customer care|पेमेंट नहीं मिला, कस्टमर केयर से बात करो|પેમેન્ટ મળ્યું નથી, કસ્ટમર કેર સાથે વાત કરો
+Customer ne online payment kiya|Customer paid online|ग्राहक ने ऑनलाइन पेमेंट किया|ગ્રાહકે ઓનલાઇન પેમેન્ટ કર્યું
+Customer ne order cancel kar diya|Customer cancelled the order|ग्राहक ने ऑर्डर रद्द कर दिया|ગ્રાહકે ઓર્ડર રદ કર્યો
+Nayi dukaan approval ke liye aayi|New shop awaiting approval|नई दुकान मंज़ूरी के लिए आई|નવી દુકાન મંજૂરી માટે આવી
+Salary ki request aayi|Salary request received|सैलरी की रिक्वेस्ट आई|પગારની વિનંતી આવી
+Online payment verify karo|Verify online payment|ऑनलाइन पेमेंट वेरिफ़ाई करो|ઓનલાઇન પેમેન્ટ વેરિફાય કરો
+Dukaanon ka plan khatam ho gaya ya hone wala hai|Shop plans have expired or are about to|दुकानों का प्लान खत्म हो गया या होने वाला है|દુકાનોનો પ્લાન પૂરો થયો છે અથવા થવાનો છે
+Sound aur notification|Sound & notifications|साउंड और नोटिफ़िकेशन|સાઉન્ડ અને નોટિફિકેશન
+Sound band kar diya|Sound turned off|साउंड बंद कर दिया|સાઉન્ડ બંધ કર્યો
+Sound chalu kar diya|Sound turned on|साउंड चालू कर दिया|સાઉન્ડ ચાલુ કર્યો
+Notification chalu karo|Turn on notifications|नोटिफ़िकेशन चालू करो|નોટિફિકેશન ચાલુ કરો
 `;
 const LANGS = { hn: "Hinglish", hi: "हिन्दी", en: "English", gu: "ગુજરાતી", mw: "मारवाड़ी" };
 const COL = { en: 0, hi: 1, gu: 2, mw: 3 };
@@ -277,6 +294,7 @@ for (const [c, n] of Object.entries(LANGS)) {
 }
 $btn.onclick = () => box.classList.toggle("o");
 box.append($btn, menu); document.body.append(box);
+window.fcTx = tx;
 window.fcLangOpen = () => {
   box.classList.add("o");
   setTimeout(() => document.addEventListener("click", function h(e) { if (!box.contains(e.target)) { box.classList.remove("o"); document.removeEventListener("click", h); } }), 0);
