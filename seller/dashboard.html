@@ -167,7 +167,7 @@ const actions = {
       catch (e) { no(e); }
     }, () => no({ message: "GPS permission do" }), { enableHighAccuracy: true, timeout: 15000 }));
   },
-  async status(id, el) { await updateDoc(doc(db, "orders", id), { status: el.dataset.s }); },
+  async status(id, el) { await updateDoc(doc(db, "orders", id), el.dataset.s === "ready" ? { status: "ready", readyAt: serverTimestamp() } : { status: el.dataset.s }); },
   async stock(id, el) { await updateDoc(doc(db, "products", id), { inStock: el.dataset.s !== "true" }); },
   async price(id, el) {
     const v = parseFloat(prompt("Nayi keemat (Rs)", el.dataset.p));
