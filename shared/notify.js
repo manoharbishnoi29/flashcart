@@ -44,6 +44,7 @@ function banner(t, b) {
   d.onclick = () => d.remove(); document.body.append(d); setTimeout(() => d.remove(), 6500);
 }
 function ping(title, body, kind) { const t = T(title); play(kind || "info"); banner(t, body); sys(t, body); }
+window.fcPing = ping;
 
 window.fcMuteToggle = () => {
   const m = !muted();
@@ -78,9 +79,7 @@ const O = (...w) => query(collection(db, "orders"), ...w);
 export function initNotify({ role, uid }) {
   if (started) return; started = true;
   ask();
-  if (role === "delivery") {
-    watch(O(where("status", "==", "ready")), (t, d) => { if (t === "added" && !d.deliveryId) ping("Naya order ready hai!", d.shopName + " → " + (d.area || d.address || ""), "order"); });
-  } else if (role === "seller") {
+  if (role === "seller") {
     watch(O(where("shopId", "==", uid)), (t, d, p) => {
       if (t === "added" && d.status === "placed") ping("Naya order aaya!", (d.customerName || "") + " • ₹" + d.itemsTotal, "order");
       else if (t === "modified" && p) {
