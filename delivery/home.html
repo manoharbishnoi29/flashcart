@@ -58,7 +58,7 @@ nav button.on{color:var(--a)}
 <script type="module">
 import { auth, db } from "../shared/firebase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { collection, getDocs, query, where, doc, getDoc, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { collection, getDocs, query, where, doc, getDoc, setDoc, updateDoc, serverTimestamp, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 import { initMenu } from "../shared/menu.js";
 import { initNotify } from "../shared/notify.js";
@@ -96,6 +96,7 @@ onAuthStateChanged(auth, async (u) => {
   if (!s.exists() || s.data().role !== "delivery" || s.data().status !== "active") { await signOut(auth); return (location.href = "login.html"); }
   me = s.data(); $("#hn").textContent = me.name;
   gps();
+  startRotation();
   (await list(O("deliveryId", uid))).filter((o) => o.status === "picked").forEach((o) => active.add(o.id));
   render();
   setInterval(() => { if (tab === "new" && !document.hidden) render(); }, 30000);
@@ -112,12 +113,39 @@ async function render() {
 const items = (o) => (o.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ");
 const cash = (o) => o.payment === "upi" && ["claimed", "paid"].includes(o.payStatus) ? `<div class="cash" style="background:#e7f5ea">&#9989; <b>Online payment ho chuka hai${o.payStatus === "claimed" ? " (verify ho raha hai)" : ""}</b><br>Customer se paisa nahi lena.</div>` : `<div class="cash">Customer se lena hai: <b>&#8377;${esc(o.total)}</b><br>Dukaan ko dena hai: &#8377;${esc(o.itemsTotal)} &bull; Delivery charge: &#8377;${esc(o.deliveryCharge)}</div>`;
 
+let ready = [], riders = [], lastSig = "";
+const ms = (t) => (t && t.toMillis ? t.toMillis() : t ? +new Date(t) : 0);
+const alive = () => riders.filter((r) => r.online !== false && Date.now() - ms(r.lastSeen) < 480000).sort((a, b) => ms(a.lastPickAt) - ms(b.lastPickAt) || a.id.localeCompare(b.id));
+const myIdx = () => alive().findIndex((r) => r.id === uid);
+const eligible = (o) => { const i = myIdx(); return i >= 0 && i <= Math.floor((Date.now() - (ms(o.readyAt) || ms(o.createdAt))) / 45000); };
+const notified = new Set();
+function tick() {
+  const el = ready.filter(eligible);
+  el.forEach((o) => { if (!notified.has(o.id)) { notified.add(o.id); window.fcPing && window.fcPing("Naya order ready hai!", o.shopName + " → " + (o.area || o.address || ""), "order"); } });
+  const sig = el.map((o) => o.id).join() + "|" + myIdx() + "|" + ready.length + "|" + alive().length;
+  if (sig !== lastSig) { lastSig = sig; if (tab === "new") render(); }
+}
+async function startRotation() {
+  const ref = doc(db, "riders", uid), snap = await getDoc(ref);
+  if (!snap.exists()) await setDoc(ref, { name: me.name, online: true, lastSeen: serverTimestamp(), lastPickAt: serverTimestamp() });
+  else await updateDoc(ref, { lastSeen: serverTimestamp(), name: me.name });
+  const beat = () => updateDoc(ref, { lastSeen: serverTimestamp() }).catch(() => {});
+  setInterval(beat, 300000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) beat(); });
+  onSnapshot(O("status", "ready"), (s) => { ready = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((o) => !o.deliveryId); tick(); }, () => {});
+  onSnapshot(collection(db, "riders"), (s) => { riders = s.docs.map((d) => ({ id: d.id, ...d.data() })); tick(); }, () => {});
+  setInterval(tick, 5000);
+}
 const views = {
   async new() {
-    const l = (await list(O("status", "ready"))).filter((o) => !o.deliveryId);
     const S = await shopsMap();
-    return `<h2>Naye orders</h2><button class="ref" data-act="refresh">&#8635; Refresh karo</button>` +
-      (l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag">Ready</span></div>${pickup(S[o.shopId], o)}
+    const el = ready.filter(eligible), wait = ready.length - el.length, i = myIdx(), n = alive().length;
+    const on = (riders.find((r) => r.id === uid) || {}).online !== false;
+    const head = `<h2>Naye orders</h2><div class="card"><div class="row"><div><b>Duty: ${on ? "ON" : "OFF"}</b><p>${on ? (i >= 0 ? "Aapka number: " + (i + 1) + " / " + n : "Connect ho raha hai...") : "Duty ON karoge tabhi naye order milenge"}</p></div>
+      <button class="tag" style="border:0;cursor:pointer;font:inherit;font-weight:700;padding:10px 14px" data-act="duty">${on ? "Duty OFF karo" : "Duty ON karo"}</button></div></div>`;
+    if (!on) return head;
+    return head + (wait > 0 ? `<p class="empty" style="padding:4px 0 14px">${wait} order abhi dusre delivery boy ke number par hai. Wo 45 second mein na lein to aapko dikhenge.</p>` : "") +
+      (el.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag">Ready</span></div>${pickup(S[o.shopId], o)}
         <p>&#128205; Deliver karna hai: ${esc(o.address)}${o.area ? " (" + esc(o.area) + ")" : ""}</p><p>${items(o)}</p>${cash(o)}
         <div class="acts"><button data-act="pick" data-id="${o.id}">Saamaan uthaya</button></div></div>`).join("") || `<p class="empty">Abhi koi naya order nahi hai.</p>`);
   },
@@ -137,11 +165,15 @@ const views = {
       .sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
     const m = new Date().toISOString().slice(0, 7);
     const thisM = l.filter((o) => toDate(o.createdAt)?.toISOString().slice(0, 7) === m).length;
+    let dep = 0;
+    try { dep = (await list(query(collection(db, "cashDeposits"), where("riderId", "==", uid)))).reduce((a, x) => a + (+x.amount || 0), 0); } catch (e) {}
+    const cashDue = l.filter((o) => o.payment !== "upi").reduce((a, o) => a + (+o.total || 0), 0) - dep;
+    const cashBox = `<div class="card"><b>Admin ko jama karne wala cash: &#8377;${cashDue}</b><p>Customers se liya hua COD paisa. Admin jama kar lega to ye ghat jayega.</p></div>`;
     let rq = { exists: () => false };
     try { rq = await getDoc(doc(db, "salaryRequests", uid + "_" + m)); } catch (e) {}
     const ask = rq.exists() ? `<div class="card"><b>${rq.data().status === "paid" ? "&#9989; Is mahine ki salary mil chuki hai" : "&#8987; Salary request Admin ko bhej di gayi hai"}</b></div>`
       : `<button class="ref" data-act="askSalary">&#128176; Is mahine ki salary maango</button>`;
-    return `<h2>Ho gayi deliveries</h2>${ask}<div class="stat"><div><b>${thisM}</b><span>Is mahine</span></div><div><b>${l.length}</b><span>Ab tak kul</span></div></div>` +
+    return `<h2>Ho gayi deliveries</h2>${ask}${cashBox}<div class="stat"><div><b>${thisM}</b><span>Is mahine</span></div><div><b>${l.length}</b><span>Ab tak kul</span></div></div>` +
       (l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag delivered">Delivered</span></div>
         <p>${esc(toDate(o.createdAt)?.toLocaleDateString("en-IN"))} &bull; ${esc(o.address)}</p></div>`).join("") || `<p class="empty">Abhi koi delivery poori nahi hui.</p>`);
   }
@@ -154,10 +186,17 @@ const actions = {
     const m = new Date().toISOString().slice(0, 7);
     await setDoc(doc(db, "salaryRequests", uid + "_" + m), { uid, name: me.name, month: m, amount: +me.salary || 0, status: "pending", createdAt: serverTimestamp() });
   },
-  async pick(id) { await updateDoc(doc(db, "orders", id), { deliveryId: uid, status: "picked", riderName: me.name }); active.add(id); tab = "mine"; },
+  async duty() { const on = (riders.find((r) => r.id === uid) || {}).online !== false; await updateDoc(doc(db, "riders", uid), { online: !on }); },
+  async pick(id) {
+    const o = ready.find((x) => x.id === id);
+    if (o && !eligible(o)) throw { message: "Abhi ye order dusre delivery boy ke number par hai" };
+    await updateDoc(doc(db, "orders", id), { deliveryId: uid, status: "picked", riderName: me.name });
+    await updateDoc(doc(db, "riders", uid), { lastPickAt: serverTimestamp() }).catch(() => {});
+    active.add(id); tab = "mine";
+  },
   async deliver(id) {
     if (!confirm("Customer se paisa le liya aur saamaan de diya?")) return;
-    await updateDoc(doc(db, "orders", id), { status: "delivered" });
+    await updateDoc(doc(db, "orders", id), { status: "delivered", deliveredAt: serverTimestamp() });
     active.delete(id);
   }
 };
