@@ -211,6 +211,8 @@ Sound aur notification|Sound & notifications|साउंड और नोटि
 Sound band kar diya|Sound turned off|साउंड बंद कर दिया|સાઉન્ડ બંધ કર્યો
 Sound chalu kar diya|Sound turned on|साउंड चालू कर दिया|સાઉન્ડ ચાલુ કર્યો
 Notification chalu karo|Turn on notifications|नोटिफ़िकेशन चालू करो|નોટિફિકેશન ચાલુ કરો
+Duty OFF karo|Go off duty|ड्यूटी बंद करो|ડ્યૂટી બંધ કરો
+Duty ON karo|Go on duty|ड्यूटी चालू करो|ડ્યૂટી ચાલુ કરો
 `;
 const LANGS = { hn: "Hinglish", hi: "हिन्दी", en: "English", gu: "ગુજરાતી", mw: "मारवाड़ी" };
 const COL = { en: 0, hi: 1, gu: 2, mw: 3 };
