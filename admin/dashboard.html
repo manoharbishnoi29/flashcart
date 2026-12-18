@@ -126,6 +126,8 @@ const views = {
   async orders() {
     const [o, users] = await Promise.all([get("orders"), get("users")]);
     const U = Object.fromEntries(users.map((u) => [u.id, u]));
+    const utrN = {};
+    o.forEach((q) => q.utr && (utrN[q.utr] = (utrN[q.utr] || 0) + 1));
     const L = { placed: "Order mila", accepted: "Dukaan ne accept kiya", ready: "Packing ho gayi", picked: "Raste mein", delivered: "Deliver ho gaya", cancelled: "Cancel" };
     o.sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
     if (!o.length) return `<h2>Orders</h2><p class="empty">Abhi koi order nahi hai.</p>`;
@@ -138,7 +140,7 @@ const views = {
       <p>&#127978; Dukaan: ${esc(x.shopName)}</p>
       <p>&#128757; Delivery boy: ${d ? esc(d.name) + " &bull; " + esc(d.phone) : "abhi koi nahi"}</p>${["accepted", "ready", "picked"].includes(x.status) ? `<div class="acts"><button data-act="track" data-id="${x.id}">&#128506; Live map dekho</button></div>` : ""}
       <p>${(x.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ")}</p>
-      <p><b>Saamaan &#8377;${esc(x.itemsTotal)} + Delivery &#8377;${esc(x.deliveryCharge)} (${esc(x.distanceKm ?? "-")} km) = &#8377;${esc(x.total)}</b> (${esc(x.payment || "cod")}${x.payment === "upi" ? " &bull; " + esc(x.payStatus) : ""})</p>${x.payment === "upi" && ["pending", "claimed"].includes(x.payStatus) && x.status !== "cancelled" ? `<p>UTR: <b>${esc(x.utr || "abhi nahi diya")}</b></p><div class="acts"><button data-act="payok" data-id="${x.id}">Payment mil gaya</button><button class="alt red" data-act="payfail" data-id="${x.id}">Nahi mila</button></div>` : ""}</div>`;
+      <p><b>Saamaan &#8377;${esc(x.itemsTotal)} + Delivery &#8377;${esc(x.deliveryCharge)} (${esc(x.distanceKm ?? "-")} km) = &#8377;${esc(x.total)}</b> (${esc(x.payment || "cod")}${x.payment === "upi" ? " &bull; " + esc(x.payStatus) : ""})</p>${x.payment === "upi" && ["pending", "claimed"].includes(x.payStatus) && x.status !== "cancelled" ? `<p>UTR: <b>${esc(x.utr || "abhi nahi diya")}</b>${x.utr && utrN[x.utr] > 1 ? ` <b style="color:#c62828">&#9888;&#65039; Ye UTR ${utrN[x.utr]} orders mein hai!</b>` : ""}</p><div class="acts"><button data-act="payok" data-id="${x.id}">Payment mil gaya</button><button class="alt red" data-act="payfail" data-id="${x.id}">Nahi mila</button></div>` : ""}</div>`;
     }).join("");
   },
 
@@ -181,7 +183,7 @@ const views = {
     const st = (id) => {
       const mine = ords.filter((o) => o.deliveryId === id && o.status === "delivered"), day = new Date().toLocaleDateString("en-CA"), mo = day.slice(0, 7);
       const inM = mine.filter((o) => ymd(o).startsWith(mo));
-      return { all: mine.length, today: mine.filter((o) => ymd(o) === day).length, month: inM.length, km: inM.reduce((a, o) => a + (+o.distanceKm || 0), 0),
+      return { all: mine.length, today: mine.filter((o) => ymd(o) === day).length, month: inM.length, km: inM.reduce((a, o) => a + (+(o.riderKm || o.distanceKm) || 0), 0),
         cash: mine.filter((o) => o.payment !== "upi").reduce((a, o) => a + (+o.total || 0), 0) - deps.filter((d) => d.riderId === id).reduce((a, d) => a + (+d.amount || 0), 0) };
     };
     const l = users.filter((x) => x.role === "delivery");
@@ -204,7 +206,7 @@ const views = {
     <div class="sec">Saare delivery boy (${l.length})</div>` +
     (l.map((u) => `<div class="card"><div class="row"><b>${esc(u.name)}</b>${tag(u.status)}</div>
       <p>${esc(u.phone)} &bull; ${esc(u.email)}</p><p>Salary: &#8377;${esc(u.salary)} / mahina</p>
-      ${(() => { const s = st(u.id); return `<p>&#128230; Deliveries: aaj ${s.today} &bull; is mahine ${s.month} &bull; kul ${s.all}</p><p>&#128739;&#65039; Is mahine ki doori: ${s.km.toFixed(1)} km (seedhi doori)</p><p>&#128176; Cash jama karna baaki: <b>&#8377;${s.cash}</b> &bull; Duty: ${R[u.id]?.online === false ? "OFF" : "ON"}</p>`; })()}
+      ${(() => { const s = st(u.id); return `<p>&#128230; Deliveries: aaj ${s.today} &bull; is mahine ${s.month} &bull; kul ${s.all}</p><p>&#128739;&#65039; Is mahine ki doori: ${s.km.toFixed(1)} km (GPS se)</p><p>&#128176; Cash jama karna baaki: <b>&#8377;${s.cash}</b> &bull; Duty: ${R[u.id]?.online === false ? "OFF" : "ON"}</p>`; })()}
       <div class="acts">
         ${u.upiId ? `<a class="lnk" href="upi://pay?pa=${encodeURIComponent(u.upiId)}&pn=${encodeURIComponent(u.name)}&am=${esc(u.salary)}&cu=INR&tn=FlashCart%20salary">UPI se salary bhejo</a>` : ""}
         ${st(u.id).cash > 0 ? `<button data-act="deposit" data-id="${u.id}" data-amt="${st(u.id).cash}">Cash jama liya</button>` : ""}
@@ -222,6 +224,7 @@ const views = {
       <div class="f"><label>Delivery charge (&#8377; per km)</label><input name="ratePerKm" type="number" min="0" step="any" value="${esc(c.ratePerKm ?? 10)}" required></div>
       <div class="f"><label>Kam se kam delivery charge (&#8377;)</label><input name="minCharge" type="number" min="0" value="${esc(c.minCharge ?? 10)}" required></div>
       <div class="f"><label>Zyada se zyada doori (km, 0 = koi limit nahi)</label><input name="maxKm" type="number" min="0" step="any" value="${esc(c.maxKm ?? 0)}" required></div>
+      <div class="f"><label>Dukaan accept na kare to auto-cancel (minute, 0 = band)</label><input name="autoCancelMin" type="number" min="0" value="${esc(c.autoCancelMin ?? 10)}" required></div>
       <div class="f"><label>Aapka UPI ID (customer yahin pay karega)</label><input name="upiId" value="${esc(c.upiId ?? "")}" placeholder="naam@upi"></div>
       <div class="f"><label>UPI par dikhne wala naam</label><input name="payeeName" value="${esc(c.payeeName ?? "FlashCart")}"></div>
       <div class="sec">Dukaandar ko approval email (EmailJS)</div>
@@ -338,7 +341,7 @@ document.addEventListener("click", async (e) => {
 
 const forms = {
   async cfg(f) {
-    await setDoc(doc(db, "settings", "config"), { ratePerKm: +f.ratePerKm.value, minCharge: +f.minCharge.value, maxKm: +f.maxKm.value, upiId: f.upiId.value.trim(), payeeName: f.payeeName.value.trim(), emailService: f.emailService.value.trim(), emailTemplate: f.emailTemplate.value.trim(), emailKey: f.emailKey.value.trim(), monthlyFee: +f.monthlyFee.value, yearlyFee: +f.yearlyFee.value }, { merge: true });
+    await setDoc(doc(db, "settings", "config"), { ratePerKm: +f.ratePerKm.value, minCharge: +f.minCharge.value, maxKm: +f.maxKm.value, autoCancelMin: +f.autoCancelMin.value, upiId: f.upiId.value.trim(), payeeName: f.payeeName.value.trim(), emailService: f.emailService.value.trim(), emailTemplate: f.emailTemplate.value.trim(), emailKey: f.emailKey.value.trim(), monthlyFee: +f.monthlyFee.value, yearlyFee: +f.yearlyFee.value }, { merge: true });
   },
   async area(f) { await addDoc(collection(db, "areas"), { name: f.name.value.trim(), active: true }); },
   async addBoy(f) {
