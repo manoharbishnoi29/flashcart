@@ -92,6 +92,7 @@ onAuthStateChanged(auth, async (u) => {
   uid = u.uid;
   initMenu({ role: "customer", uid });
   initNotify({ role: "customer", uid });
+  setInterval(() => { if (tab === "orders" && !curShop) render(); }, 60000);
   window.addEventListener("fc:orders", () => { if (tab === "orders" && !curShop) render(); });
   const s = await getDoc(doc(db, "users", uid));
   if (!s.exists() || s.data().role !== "customer" || s.data().status === "blocked") { await signOut(auth); return (location.href = "login.html"); }
@@ -174,7 +175,7 @@ const views = {
 
   async shop() {
     return `<button class="back" data-act="back">&larr; Saari dukaanein</button><h2>${esc(curShop.shopName)}</h2>` +
-      (prods.map((p) => `<div class="card row"><div class="row" style="justify-content:flex-start">${p.img ? `<img class="pimg" src="${esc(p.img)}" alt="">` : ""}<div><b>${esc(p.name)}</b><p>${esc(p.unit)} &bull; &#8377;${esc(p.price)}</p></div></div>${stepper(p)}</div>`).join("") || `<p class="empty">Is dukaan mein abhi saamaan nahi hai.</p>`);
+      (prods.map((p) => `<div class="card row"><div class="row" style="justify-content:flex-start">${p.img ? `<img class="pimg" src="${esc(p.img)}" alt="">` : ""}<div><b>${esc(p.name)}</b><p>${esc(p.unit)} &bull; &#8377;${esc(p.price)}${p.qty != null && p.qty <= 5 ? ` &bull; <b style="color:#c62828">Sirf ${esc(p.qty)} bacha hai</b>` : ""}</p></div></div>${stepper(p)}</div>`).join("") || `<p class="empty">Is dukaan mein abhi saamaan nahi hai.</p>`);
   },
 
   async cart() {
@@ -199,13 +200,24 @@ const views = {
     const l = (await list(query(collection(db, "orders"), where("customerId", "==", uid)))).sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
     if (!l.length) return `<h2>Mere orders</h2><p class="empty">Abhi tak koi order nahi diya.</p>`;
     const canC = (o) => o.status === "placed" && !["claimed", "paid"].includes(o.payStatus);
+    autoCancel(l);
     return `<h2>Mere orders</h2>` + l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag ${esc(o.status)}">${esc(LABEL[o.status] || o.status)}</span></div>
       <p>#${esc(o.id.slice(0, 6).toUpperCase())} &bull; ${esc(toDate(o.createdAt)?.toLocaleDateString("en-IN"))}</p>
       <p>${(o.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ")}</p>
-      <p><b>Kul: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p>${o.payment === "upi" ? payBox(o) : ""}${["accepted", "ready", "picked"].includes(o.status) ? `<div style="margin-top:8px"><button class="add" data-act="track" data-id="${o.id}">&#128506; Live track karo</button></div>` : ""}${canC(o) ? `<div class="row" style="margin-top:8px"><button class="add" style="color:#c62828;border-color:#c62828" data-act="cancel" data-id="${o.id}">Order cancel karo</button><p>(dukaan accept karne se pehle tak)</p></div>` : o.status === "placed" ? `<p>Online pay ho chuka hai, cancel ke liye customer care se baat karo</p>` : ""}</div>`).join("");
+      <p><b>Kul: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p>${o.status === "delivered" ? `<div style="margin-top:8px"><a class="add" style="display:inline-block;text-decoration:none" href="../bill.html?id=${o.id}" target="_blank">Bill dekho</a></div>` : ""}${o.payment === "upi" ? payBox(o) : ""}${["accepted", "ready", "picked"].includes(o.status) ? `<div style="margin-top:8px"><button class="add" data-act="track" data-id="${o.id}">&#128506; Live track karo</button></div>` : ""}${canC(o) ? `<div class="row" style="margin-top:8px"><button class="add" style="color:#c62828;border-color:#c62828" data-act="cancel" data-id="${o.id}">Order cancel karo</button><p>(dukaan accept karne se pehle tak)</p></div>` : o.status === "placed" ? `<p>Online pay ho chuka hai, cancel ke liye customer care se baat karo</p>` : ""}</div>`).join("");
   }
 };
 
+async function autoCancel(l) {
+  const mins = +(cfg.autoCancelMin ?? 10);
+  if (!mins) return;
+  for (const o of l) {
+    const t = toDate(o.createdAt);
+    if (o.status === "placed" && ["none", "pending"].includes(o.payStatus || "none") && t && Date.now() - t > mins * 60000) {
+      try { await updateDoc(doc(db, "orders", o.id), { status: "cancelled" }); toast("Dukaan ne order accept nahi kiya, order cancel ho gaya"); } catch (e) {}
+    }
+  }
+}
 const payBox = (o) => {
   if (o.status === "cancelled") return "";
   if (o.payStatus === "paid") return `<p><b style="color:#0c831f">&#10003; Online payment mil gaya</b></p>`;
@@ -238,7 +250,8 @@ const actions = {
       cart = { shopId: null, shopName: "", items: {} };
     }
     if (curShop && !count()) cart = { shopId: curShop.id, shopName: curShop.shopName, items: {} };
-    const it = cart.items[id];
+    const p0 = prods.find((x) => x.id === id), it = cart.items[id];
+    if (p0 && p0.qty != null && (it ? it.qty : 0) >= p0.qty) throw { message: "Itna stock nahi hai" };
     if (it) it.qty++;
     else { const p = prods.find((x) => x.id === id); cart.items[id] = { name: p.name, price: p.price, unit: p.unit, qty: 1 }; }
     save();
@@ -269,7 +282,7 @@ document.addEventListener("submit", async (e) => {
       distanceKm: +r.km.toFixed(2), lat: pick.lat, lng: pick.lng, shopLat: sh?.lat ?? null, shopLng: sh?.lng ?? null,
       customerId: uid, customerName: me.name, customerPhone: me.phone,
       shopId: cart.shopId, shopName: cart.shopName,
-      items: Object.values(cart.items).map((i) => ({ name: i.name, price: i.price, qty: i.qty })),
+      items: Object.entries(cart.items).map(([pid, i]) => ({ pid, name: i.name, price: i.price, qty: i.qty })),
       itemsTotal: s, deliveryCharge: dc, total: s + dc,
       address: f.address.value.trim(), area: f.area ? f.area.value : "",
       payment, payStatus: payment === "upi" ? "pending" : "none", settled: false, status: "placed", deliveryId: null, createdAt: serverTimestamp()
