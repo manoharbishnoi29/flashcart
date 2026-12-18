@@ -223,6 +223,33 @@ Dukaan ne order accept nahi kiya, order cancel ho gaya|Shop did not accept, orde
 Koi delivery boy online nahi hai|No delivery boy is online|कोई डिलीवरी बॉय ऑनलाइन नहीं है|કોઈ ડિલિવરી બૉય ઓનલાઇન નથી
 Order ko koi delivery boy nahi utha raha|No delivery boy is picking up the order|ऑर्डर को कोई डिलीवरी बॉय नहीं उठा रहा|ઓર્ડર કોઈ ડિલિવરી બૉય ઉપાડતો નથી
 Itna stock nahi hai|Not enough stock|इतना स्टॉक नहीं है|આટલો સ્ટૉક નથી
+Delivery OTP:|Delivery OTP:|डिलीवरी OTP:|ડિલિવરી OTP:
+Ye code delivery boy ko tab batao jab saamaan mil jaye.|Tell this code to the delivery boy only when you receive the items.|यह कोड डिलीवरी बॉय को तभी बताओ जब सामान मिल जाए।|આ કોડ ડિલિવરી બૉયને ત્યારે જ કહો જ્યારે સામાન મળી જાય.
+Rating do|Give rating|रेटिंग दो|રેટિંગ આપો
+Aapne rating de di hai|You have rated this order|आपने रेटिंग दे दी है|તમે રેટિંગ આપી દીધી છે
+Dukaan ya category dhundo|Search shop or category|दुकान या श्रेणी ढूँढो|દુકાન અથવા શ્રેણી શોધો
+Saamaan dhundo|Search items|सामान ढूँढो|સામાન શોધો
+Abhi band hai|Closed now|अभी बंद है|હમણાં બંધ છે
+Samay badlo|Change timing|समय बदलो|સમય બદલો
+Dukaan ka samay|Shop timing|दुकान का समय|દુકાનનો સમય
+Customer rating|Customer rating|ग्राहक रेटिंग|ગ્રાહક રેટિંગ
+OTP galat hai, dobara try karo|Wrong OTP, try again|OTP गलत है, दोबारा कोशिश करो|OTP ખોટો છે, ફરી પ્રયત્ન કરો
+OTP zaroori hai|OTP is required|OTP ज़रूरी है|OTP જરૂરી છે
+Customer se 4 ank ka OTP poochho aur likho|Ask the customer for the 4-digit OTP and enter it|ग्राहक से 4 अंकों का OTP पूछो और लिखो|ગ્રાહક પાસેથી 4 અંકનો OTP પૂછીને લખો
+Lagao|Apply|लगाओ|લાગુ કરો
+Coupon code (optional)|Coupon code (optional)|कूपन कोड (वैकल्पिक)|કૂપન કોડ (વૈકલ્પિક)
+Delivery boy ko tip (cash mein, optional)|Tip for delivery boy (cash, optional)|डिलीवरी बॉय को टिप (कैश में, वैकल्पिक)|ડિલિવરી બૉયને ટિપ (કૅશમાં, વૈકલ્પિક)
+Koi tip nahi|No tip|कोई टिप नहीं|કોઈ ટિપ નહીં
+Saved pate|Saved addresses|सेव किए पते|સેવ કરેલા સરનામાં
+Naya pata|New address|नया पता|નવું સરનામું
+Hatao|Remove|हटाओ|હટાવો
+Is pate ko save karo|Save this address|इस पते को सेव करो|આ સરનામું સેવ કરો
+Dobara order karo|Order again|दोबारा ऑर्डर करो|ફરીથી ઓર્ડર કરો
+Coupon banao|Create coupon|कूपन बनाओ|કૂપન બનાવો
+Orders CSV download|Download orders CSV|ऑर्डर CSV डाउनलोड|ઓર્ડર CSV ડાઉનલોડ
+Pichhle 30 din ki report|Last 30 days report|पिछले 30 दिन की रिपोर्ट|છેલ્લા 30 દિવસનો રિપોર્ટ
+Top dukaanein|Top shops|टॉप दुकानें|ટોચની દુકાનો
+Top delivery boy|Top delivery boys|टॉप डिलीवरी बॉय|ટોચના ડિલિવરી બૉય
 Duty OFF karo|Go off duty|ड्यूटी बंद करो|ડ્યૂટી બંધ કરો
 Duty ON karo|Go on duty|ड्यूटी चालू करो|ડ્યૂટી ચાલુ કરો
 `;
