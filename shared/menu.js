@@ -1,5 +1,5 @@
 import { auth, db } from "./firebase.js";
-import { signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { signOut, sendPasswordResetEmail, deleteUser, EmailAuthProvider, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, updateDoc, collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -58,6 +58,7 @@ export function initMenu({ role, uid, onOrders }) {
 <button class="i" data-m="l">🌐 <span>Bhasha badlo</span></button>
 <button class="i" data-m="s">🔔 <span>Sound aur notification</span></button>
 <button class="i" data-m="t">📄 <span>Terms, Privacy & Policies</span></button>
+<button class="i" data-m="d">🗑️ <span>Account delete karo</span></button>
 <button class="i" data-m="x">🚪 <span>Logout</span></button></aside>`;
   document.body.append(dr);
   const close = () => dr.classList.remove("o");
@@ -148,6 +149,18 @@ export function initMenu({ role, uid, onOrders }) {
     } catch (e) { bd.innerHTML = `<p class="c">Error: ${esc(e.code || e.message)}</p>`; }
   }
 
+  async function delAcc() {
+    if (role !== "customer") { alert("Is account ko delete karne ke liye Admin se sampark karo: officialmanoharbishnoi@gmail.com"); return; }
+    if (!confirm("Aapka account hamesha ke liye delete ho jayega. Pakka?")) return;
+    const pw = prompt("Confirm karne ke liye apna password likho");
+    if (!pw) return;
+    try {
+      await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email, pw));
+      await updateDoc(doc(db, "users", uid), { name: "Deleted user", phone: "", address: "", deleted: true });
+      await deleteUser(auth.currentUser);
+      location.href = "login.html";
+    } catch (e) { alert(["auth/wrong-password", "auth/invalid-credential"].includes(e.code) ? "Password galat hai" : "Delete nahi hua: " + (e.code || e.message)); }
+  }
   dr.querySelectorAll("[data-m]").forEach((b) => (b.onclick = async () => {
     const m = b.dataset.m; close();
     if (m === "p") profile();
@@ -156,6 +169,7 @@ export function initMenu({ role, uid, onOrders }) {
     else if (m === "l") window.fcLangOpen && window.fcLangOpen();
     else if (m === "s") window.fcMuteToggle && window.fcMuteToggle();
     else if (m === "t") location.href = "../legal.html";
+    else if (m === "d") delAcc();
     else if (m === "x") { await signOut(auth); location.href = "login.html"; }
   }));
 }
