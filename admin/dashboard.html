@@ -69,7 +69,7 @@ nav button.on{color:var(--g)}
 import { auth, db } from "../shared/firebase.js";
 import { onAuthStateChanged, signOut, getAuth, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { collection, getDocs, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { collection, getDocs, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 import { openTrack } from "../shared/track.js";
 import { compressImage } from "../shared/img.js";
@@ -106,7 +106,7 @@ async function render() {
 
 const views = {
   async home() {
-    const [users, shops, reqs] = await Promise.all([get("users"), get("shops"), get("salaryRequests")]);
+    const [users, shops, reqs, o30] = await Promise.all([get("users"), get("shops"), get("salaryRequests"), getDocs(query(collection(db, "orders"), where("createdAt", ">=", new Date(Date.now() - 30 * 864e5)))).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() })))]);
     const now = Date.now(), soon = shops.filter((s) => s.status === "approved" && s.planEnds && toDate(s.planEnds) < now + 3 * 864e5);
     const pend = reqs.filter((r) => r.status === "pending");
     const alerts = soon.length || pend.length ? `<div class="card" style="border-left:4px solid #e8590c"><b>&#128276; Dhyan dene wali baatein</b>` +
@@ -114,13 +114,22 @@ const views = {
       pend.map((r) => `<p>&#128176; ${esc(r.name)} ne ${esc(r.month)} ki salary (&#8377;${esc(r.amount)}) maangi hai</p><div class="acts"><button data-act="payReq" data-id="${r.id}">Salary de di</button></div>`).join("") + `</div>` : "";
     const boys = users.filter((x) => x.role === "delivery" && x.status !== "blocked");
     const sal = boys.reduce((a, x) => a + (+x.salary || 0), 0);
+    const ok = o30.filter((x) => x.status === "delivered"), dk = (x) => (toDate(x.createdAt) || new Date()).toLocaleDateString("en-CA");
+    const wk = [...Array(7)].map((_, i) => { const k = new Date(Date.now() - (6 - i) * 864e5).toLocaleDateString("en-CA"), L = ok.filter((x) => dk(x) === k); return { k: k.slice(5), n: L.length, v: L.reduce((a, x) => a + (+x.itemsTotal || 0), 0) }; });
+    const mx = Math.max(1, ...wk.map((d) => d.v)), byShop = {}, byBoy = {};
+    ok.forEach((x) => { byShop[x.shopName] = (byShop[x.shopName] || 0) + (+x.itemsTotal || 0); if (x.riderName) byBoy[x.riderName] = (byBoy[x.riderName] || 0) + 1; });
+    const top = (m, f) => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `<p>${esc(k)}: <b>${f(v)}</b></p>`).join("") || "<p>Abhi data nahi</p>";
+    const rep = `<div class="sec">Pichhle 30 din ki report</div><div class="grid">${stat("Delivered orders", ok.length)}${stat("Bikri (saamaan)", "&#8377;" + ok.reduce((a, x) => a + (+x.itemsTotal || 0), 0))}${stat("Delivery kamai", "&#8377;" + ok.reduce((a, x) => a + (+x.deliveryCharge || 0), 0))}${stat("Cancel hue", o30.filter((x) => x.status === "cancelled").length)}</div>
+      <div class="card"><b>Pichhle 7 din ki bikri</b><div style="display:flex;align-items:flex-end;gap:6px;height:120px;margin-top:10px">${wk.map((d) => `<div style="flex:1;text-align:center;font-size:10px"><div style="background:#0c831f;border-radius:6px 6px 0 0;height:${Math.round((d.v / mx) * 80)}px"></div>${d.k}<br>${d.n}</div>`).join("")}</div></div>
+      <div class="card"><b>Top dukaanein</b>${top(byShop, (v) => "&#8377;" + v)}</div><div class="card"><b>Top delivery boy</b>${top(byBoy, (v) => v + " deliveries")}</div>
+      <div class="acts"><button data-act="csv">Orders CSV download</button></div>`;
     return `<h2>Dashboard</h2>${alerts}<div class="grid">
       ${stat("Active dukaan", shops.filter((x) => x.status === "approved").length)}
       ${stat("Approval pending", shops.filter((x) => x.status === "pending").length)}
       ${stat("Customers", users.filter((x) => x.role === "customer").length)}
       ${stat("Delivery boys", boys.length)}
       ${stat("Mahine ki total salary", "&#8377;" + sal)}
-    </div>`;
+    </div>${rep}`;
   },
 
   async orders() {
@@ -140,7 +149,7 @@ const views = {
       <p>&#127978; Dukaan: ${esc(x.shopName)}</p>
       <p>&#128757; Delivery boy: ${d ? esc(d.name) + " &bull; " + esc(d.phone) : "abhi koi nahi"}</p>${["accepted", "ready", "picked"].includes(x.status) ? `<div class="acts"><button data-act="track" data-id="${x.id}">&#128506; Live map dekho</button></div>` : ""}
       <p>${(x.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ")}</p>
-      <p><b>Saamaan &#8377;${esc(x.itemsTotal)} + Delivery &#8377;${esc(x.deliveryCharge)} (${esc(x.distanceKm ?? "-")} km) = &#8377;${esc(x.total)}</b> (${esc(x.payment || "cod")}${x.payment === "upi" ? " &bull; " + esc(x.payStatus) : ""})</p>${x.payment === "upi" && ["pending", "claimed"].includes(x.payStatus) && x.status !== "cancelled" ? `<p>UTR: <b>${esc(x.utr || "abhi nahi diya")}</b>${x.utr && utrN[x.utr] > 1 ? ` <b style="color:#c62828">&#9888;&#65039; Ye UTR ${utrN[x.utr]} orders mein hai!</b>` : ""}</p><div class="acts"><button data-act="payok" data-id="${x.id}">Payment mil gaya</button><button class="alt red" data-act="payfail" data-id="${x.id}">Nahi mila</button></div>` : ""}</div>`;
+      <p><b>Saamaan &#8377;${esc(x.itemsTotal)} + Delivery &#8377;${esc(x.deliveryCharge)} (${esc(x.distanceKm ?? "-")} km) = &#8377;${esc(x.total)}</b> (${esc(x.payment || "cod")}${x.payment === "upi" ? " &bull; " + esc(x.payStatus) : ""}${x.coupon ? " &bull; coupon " + esc(x.coupon) : ""}${x.tip ? " &bull; tip &#8377;" + esc(x.tip) : ""})</p>${x.payment === "upi" && ["pending", "claimed"].includes(x.payStatus) && x.status !== "cancelled" ? `<p>UTR: <b>${esc(x.utr || "abhi nahi diya")}</b>${x.utr && utrN[x.utr] > 1 ? ` <b style="color:#c62828">&#9888;&#65039; Ye UTR ${utrN[x.utr]} orders mein hai!</b>` : ""}</p><div class="acts"><button data-act="payok" data-id="${x.id}">Payment mil gaya</button><button class="alt red" data-act="payfail" data-id="${x.id}">Nahi mila</button></div>` : ""}</div>`;
     }).join("");
   },
 
@@ -177,7 +186,7 @@ const views = {
   },
 
   async delivery() {
-    const [users, paid, ords, deps, rid] = await Promise.all([get("users"), get("salaries"), get("orders"), get("cashDeposits"), get("riders")]);
+    const [users, paid, ords, deps, rid, rvs] = await Promise.all([get("users"), get("salaries"), get("orders"), get("cashDeposits"), get("riders"), get("reviews")]);
     const R = Object.fromEntries(rid.map((r) => [r.id, r]));
     const ymd = (o) => { const d = toDate(o.deliveredAt || o.createdAt); return d ? d.toLocaleDateString("en-CA") : ""; };
     const st = (id) => {
@@ -206,7 +215,7 @@ const views = {
     <div class="sec">Saare delivery boy (${l.length})</div>` +
     (l.map((u) => `<div class="card"><div class="row"><b>${esc(u.name)}</b>${tag(u.status)}</div>
       <p>${esc(u.phone)} &bull; ${esc(u.email)}</p><p>Salary: &#8377;${esc(u.salary)} / mahina</p>
-      ${(() => { const s = st(u.id); return `<p>&#128230; Deliveries: aaj ${s.today} &bull; is mahine ${s.month} &bull; kul ${s.all}</p><p>&#128739;&#65039; Is mahine ki doori: ${s.km.toFixed(1)} km (GPS se)</p><p>&#128176; Cash jama karna baaki: <b>&#8377;${s.cash}</b> &bull; Duty: ${R[u.id]?.online === false ? "OFF" : "ON"}</p>`; })()}
+      ${(() => { const s = st(u.id), rr = rvs.filter((r) => r.riderId === u.id), av = rr.length ? (rr.reduce((a, r) => a + r.riderRating, 0) / rr.length).toFixed(1) : "-"; return `<p>&#128230; Deliveries: aaj ${s.today} &bull; is mahine ${s.month} &bull; kul ${s.all}</p><p>&#128739;&#65039; Is mahine ki doori: ${s.km.toFixed(1)} km (GPS se)</p><p>&#128176; Cash jama karna baaki: <b>&#8377;${s.cash}</b> &bull; Duty: ${R[u.id]?.online === false ? "OFF" : "ON"}</p><p>&#11088; Rating: ${av} (${rr.length})</p>`; })()}
       <div class="acts">
         ${u.upiId ? `<a class="lnk" href="upi://pay?pa=${encodeURIComponent(u.upiId)}&pn=${encodeURIComponent(u.name)}&am=${esc(u.salary)}&cu=INR&tn=FlashCart%20salary">UPI se salary bhejo</a>` : ""}
         ${st(u.id).cash > 0 ? `<button data-act="deposit" data-id="${u.id}" data-amt="${st(u.id).cash}">Cash jama liya</button>` : ""}
@@ -217,13 +226,15 @@ const views = {
   },
 
   async settings() {
-    const [cfgSnap, areas] = await Promise.all([getDoc(doc(db, "settings", "config")), get("areas")]);
+    const [cfgSnap, areas, cps] = await Promise.all([getDoc(doc(db, "settings", "config")), get("areas"), get("coupons")]);
     const c = cfgSnap.exists() ? cfgSnap.data() : {};
     return `<h2>Settings</h2>
     <div class="card"><form data-form="cfg">
       <div class="f"><label>Delivery charge (&#8377; per km)</label><input name="ratePerKm" type="number" min="0" step="any" value="${esc(c.ratePerKm ?? 10)}" required></div>
       <div class="f"><label>Kam se kam delivery charge (&#8377;)</label><input name="minCharge" type="number" min="0" value="${esc(c.minCharge ?? 10)}" required></div>
       <div class="f"><label>Zyada se zyada doori (km, 0 = koi limit nahi)</label><input name="maxKm" type="number" min="0" step="any" value="${esc(c.maxKm ?? 0)}" required></div>
+      <div class="f"><label>Kam se kam order (&#8377;, 0 = koi nahi)</label><input name="minOrder" type="number" min="0" value="${esc(c.minOrder ?? 0)}" required></div>
+      <div class="f"><label>Itne ke upar delivery free (&#8377;, 0 = nahi)</label><input name="freeAbove" type="number" min="0" value="${esc(c.freeAbove ?? 0)}" required></div>
       <div class="f"><label>Dukaan accept na kare to auto-cancel (minute, 0 = band)</label><input name="autoCancelMin" type="number" min="0" value="${esc(c.autoCancelMin ?? 10)}" required></div>
       <div class="f"><label>Aapka UPI ID (customer yahin pay karega)</label><input name="upiId" value="${esc(c.upiId ?? "")}" placeholder="naam@upi"></div>
       <div class="f"><label>UPI par dikhne wala naam</label><input name="payeeName" value="${esc(c.payeeName ?? "FlashCart")}"></div>
@@ -234,6 +245,14 @@ const views = {
       <div class="f"><label>Dukaan ki monthly fee (&#8377;)</label><input name="monthlyFee" type="number" min="0" value="${esc(c.monthlyFee ?? "")}" required></div>
       <div class="f"><label>Dukaan ki yearly fee (&#8377;)</label><input name="yearlyFee" type="number" min="0" value="${esc(c.yearlyFee ?? "")}" required></div>
       <button class="b">Save karo</button></form></div>
+    <div class="sec">Coupon (delivery charge mein chhoot)</div>
+    <div class="card"><form data-form="coupon">
+      <div class="f"><label>Code (jaise FLASH10)</label><input name="code" required></div>
+      <div class="f"><label>Delivery charge mein chhoot (&#8377;, poori free = 999)</label><input name="off" type="number" min="1" required></div>
+      <div class="f"><label>Kam se kam order (&#8377;)</label><input name="minOrder" type="number" min="0" value="0" required></div>
+      <div class="f"><label>Aakhri tareekh (khaali = hamesha)</label><input name="expires" type="date"></div>
+      <button class="b">Coupon banao</button></form></div>
+    ${cps.map((c) => `<div class="card"><div class="row"><b>${esc(c.code)}</b>${tag(c.active === false ? "blocked" : "active")}</div><p>&#8377;${esc(c.off)} chhoot &bull; min &#8377;${esc(c.minOrder)} &bull; ${esc(c.expires || "hamesha")}</p><div class="acts"><button class="alt" data-act="togCoupon" data-id="${c.id}" data-s="${c.active !== false}">${c.active !== false ? "Band karo" : "Chalu karo"}</button><button class="alt red" data-act="delCoupon" data-id="${c.id}">Delete</button></div></div>`).join("")}
     <div class="sec">Delivery area</div>
     <div class="card"><form data-form="area"><div class="f"><label>Naya area / pincode</label><input name="name" required></div><button class="b">Area jodo</button></form></div>` +
     (areas.map((a) => `<div class="card"><div class="row"><b>${esc(a.name)}</b>${tag(a.active ? "active" : "blocked")}</div>
@@ -286,6 +305,16 @@ const actions = {
     const amt = +prompt("Kitna cash jama hua? (Rs)", el.dataset.amt);
     if (!(amt > 0)) throw { message: "Amount sahi nahi hai" };
     await addDoc(collection(db, "cashDeposits"), { riderId: id, amount: amt, createdAt: serverTimestamp() });
+  },
+  async togCoupon(id, el) { await updateDoc(doc(db, "coupons", id), { active: el.dataset.s !== "true" }); },
+  async delCoupon(id) { if (confirm("Coupon delete karna hai?")) await deleteDoc(doc(db, "coupons", id)); },
+  async csv() {
+    const o = await get("orders"), q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+    const rows = [["id", "date", "shop", "customer", "phone", "items", "itemsTotal", "deliveryCharge", "total", "payment", "payStatus", "status", "rider", "distanceKm", "riderKm", "coupon", "tip"]];
+    o.forEach((x) => rows.push([x.id, toDate(x.createdAt)?.toLocaleString("en-IN"), x.shopName, x.customerName, x.customerPhone, (x.items || []).map((i) => i.name + " x" + i.qty).join("; "), x.itemsTotal, x.deliveryCharge, x.total, x.payment, x.payStatus, x.status, x.riderName, x.distanceKm, x.riderKm, x.coupon, x.tip]));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + rows.map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv" }));
+    a.download = "flashcart-orders.csv"; a.click();
   },
   async payok(id) { await updateDoc(doc(db, "orders", id), { payStatus: "paid" }); },
   async payfail(id) { await updateDoc(doc(db, "orders", id), { payStatus: "failed" }); },
@@ -340,8 +369,13 @@ document.addEventListener("click", async (e) => {
 });
 
 const forms = {
+  async coupon(f) {
+    const code = f.code.value.trim().toUpperCase().replace(/\s+/g, "");
+    if (!code) throw { message: "Code likho" };
+    await setDoc(doc(db, "coupons", code), { code, off: +f.off.value, minOrder: +f.minOrder.value, expires: f.expires.value || "", active: true });
+  },
   async cfg(f) {
-    await setDoc(doc(db, "settings", "config"), { ratePerKm: +f.ratePerKm.value, minCharge: +f.minCharge.value, maxKm: +f.maxKm.value, autoCancelMin: +f.autoCancelMin.value, upiId: f.upiId.value.trim(), payeeName: f.payeeName.value.trim(), emailService: f.emailService.value.trim(), emailTemplate: f.emailTemplate.value.trim(), emailKey: f.emailKey.value.trim(), monthlyFee: +f.monthlyFee.value, yearlyFee: +f.yearlyFee.value }, { merge: true });
+    await setDoc(doc(db, "settings", "config"), { ratePerKm: +f.ratePerKm.value, minCharge: +f.minCharge.value, maxKm: +f.maxKm.value, autoCancelMin: +f.autoCancelMin.value, minOrder: +f.minOrder.value, freeAbove: +f.freeAbove.value, upiId: f.upiId.value.trim(), payeeName: f.payeeName.value.trim(), emailService: f.emailService.value.trim(), emailTemplate: f.emailTemplate.value.trim(), emailKey: f.emailKey.value.trim(), monthlyFee: +f.monthlyFee.value, yearlyFee: +f.yearlyFee.value }, { merge: true });
   },
   async area(f) { await addDoc(collection(db, "areas"), { name: f.name.value.trim(), active: true }); },
   async addBoy(f) {
