@@ -1,5 +1,5 @@
 import { auth, db } from "./firebase.js";
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 import { compressImage } from "./img.js";
@@ -7,6 +7,19 @@ const form = document.getElementById("authForm");
 const msgBox = document.getElementById("msg");
 const btn = document.getElementById("submitBtn");
 const { role, mode, next } = form.dataset;
+if (mode === "login") {
+  const fp = document.createElement("p");
+  fp.className = "switch";
+  fp.innerHTML = '<a href="#">Password bhool gaye?</a>';
+  form.after(fp);
+  fp.querySelector("a").onclick = async (e) => {
+    e.preventDefault();
+    const em = (document.getElementById("email").value || prompt("Apna email likho") || "").trim();
+    if (!em) return;
+    try { await sendPasswordResetEmail(auth, em); show("Password badalne ka link email par bhej diya (Spam bhi dekho)", "ok"); }
+    catch (err) { show(ERRORS[err.code] || "Email sahi nahi hai", "err"); }
+  };
+}
 
 const ERRORS = {
   "auth/invalid-credential": "Email ya password galat hai.",
