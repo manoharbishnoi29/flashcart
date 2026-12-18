@@ -1,5 +1,5 @@
 import { db } from "./firebase.js";
-import { collection, query, where, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { collection, query, where, onSnapshot, getDocs, doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const T = (s) => (window.fcTx ? window.fcTx(s) : s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -87,6 +87,9 @@ export function initNotify({ role, uid }) {
         else if (d.payStatus === "claimed" && p.payStatus !== "claimed") ping("Customer ne online payment kiya", (d.customerName || "") + " • ₹" + d.total, "info");
       }
     });
+    let sp = 0;
+    onSnapshot(O(where("shopId", "==", uid), where("status", "==", "placed")), (s) => { sp = s.size; }, () => {});
+    setInterval(() => { if (sp > 0) ping("Order accept karna baaki hai", sp + " order", "order"); }, 120000);
   } else if (role === "customer") {
     const CM = { accepted: ["Dukaan ne aapka order accept kar liya", "info"], ready: ["Aapka order pack ho gaya", "info"], picked: ["Delivery boy order le kar nikal gaya", "order"], delivered: ["Aapka order deliver ho gaya", "info"] };
     watch(O(where("customerId", "==", uid)), (t, d, p) => {
@@ -100,6 +103,27 @@ export function initNotify({ role, uid }) {
     watch(query(collection(db, "salaryRequests"), where("status", "==", "pending")), (t, d) => { if (t === "added") ping("Salary ki request aayi", (d.name || "") + " • ₹" + d.amount, "alert"); });
     watch(O(where("payStatus", "==", "claimed")), (t, d) => { if (t === "added") ping("Online payment verify karo", "₹" + d.total + " • UTR " + (d.utr || ""), "alert"); });
     watch(O(where("status", "==", "placed")), (t, d) => { if (t === "added") ping("Naya order aaya!", (d.shopName || "") + " • ₹" + d.total, "info"); });
+    // watchdog: accept na hone par auto-cancel, aur rider na milne par alert
+    const tms = (t) => (t && t.toMillis ? t.toMillis() : t ? +new Date(t) : 0);
+    let placedL = [], readyL = [], ridersL = [], mins = 10; const warned = new Set();
+    getDoc(doc(db, "settings", "config")).then((s) => { if (s.exists() && s.data().autoCancelMin != null) mins = +s.data().autoCancelMin; }).catch(() => {});
+    onSnapshot(O(where("status", "==", "placed")), (s) => { placedL = s.docs.map((d) => ({ id: d.id, ...d.data() })); }, () => {});
+    onSnapshot(O(where("status", "==", "ready")), (s) => { readyL = s.docs.map((d) => ({ id: d.id, ...d.data() })); }, () => {});
+    onSnapshot(collection(db, "riders"), (s) => { ridersL = s.docs.map((d) => d.data()); }, () => {});
+    setInterval(async () => {
+      const now = Date.now();
+      for (const o of placedL) {
+        const t = tms(o.createdAt); if (!t) continue;
+        if (mins && now - t > mins * 60000 && ["none", "pending"].includes(o.payStatus || "none")) {
+          try { await updateDoc(doc(db, "orders", o.id), { status: "cancelled" }); ping("Dukaan ne order accept nahi kiya, order cancel ho gaya", o.shopName || "", "alert"); } catch (e) {}
+        } else if (now - t > 4 * 60000 && !warned.has("p" + o.id)) { warned.add("p" + o.id); ping("Dukaan order accept nahi kar rahi", (o.shopName || "") + " • " + Math.round((now - t) / 60000) + " min", "alert"); }
+      }
+      const alive = ridersL.filter((r) => r.online !== false && now - tms(r.lastSeen) < 480000).length;
+      for (const o of readyL) {
+        const t = tms(o.readyAt) || tms(o.createdAt);
+        if (!o.deliveryId && now - t > 3 * 60000 && !warned.has("r" + o.id)) { warned.add("r" + o.id); ping(alive ? "Order ko koi delivery boy nahi utha raha" : "Koi delivery boy online nahi hai", (o.shopName || "") + " • " + Math.round((now - t) / 60000) + " min", "alert"); }
+      }
+    }, 60000);
     const k = "fc_exp_" + new Date().toISOString().slice(0, 10);
     let done = false; try { done = !!localStorage.getItem(k); } catch (e) {}
     if (!done) getDocs(query(collection(db, "shops"), where("status", "==", "approved"))).then((s) => {
