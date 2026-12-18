@@ -157,7 +157,7 @@ const views = {
     if (!on) return head;
     return head + (wait > 0 ? `<p class="empty" style="padding:4px 0 14px">${wait} order abhi dusre delivery boy ke number par hai. Wo 45 second mein na lein to aapko dikhenge.</p>` : "") +
       (el.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag">Ready</span></div>${pickup(S[o.shopId], o)}
-        <p>&#128205; Deliver karna hai: ${esc(o.address)}${o.area ? " (" + esc(o.area) + ")" : ""}</p><p>${items(o)}</p>${cash(o)}
+        <p>&#128205; Deliver karna hai: ${esc(o.address)}${o.area ? " (" + esc(o.area) + ")" : ""}</p><p>${items(o)}</p>${cash(o)}${o.tip ? `<p>&#128176; Tip: &#8377;${esc(o.tip)} (customer alag se cash dega)</p>` : ""}
         <div class="acts"><button data-act="pick" data-id="${o.id}">Saamaan uthaya</button></div></div>`).join("") || `<p class="empty">Abhi koi naya order nahi hai.</p>`);
   },
 
@@ -165,7 +165,7 @@ const views = {
     const l = (await list(O("deliveryId", uid))).filter((o) => o.status === "picked");
     return `<h2>Meri deliveries</h2>` +
       (l.map((o) => `<div class="card"><div class="row"><b>${esc(o.customerName)}</b><span class="tag">Raste mein</span></div>
-        <p>&#128205; ${esc(o.address)}${o.area ? " (" + esc(o.area) + ")" : ""}</p><p>Dukaan: ${esc(o.shopName)} &bull; ${items(o)}</p>${cash(o)}
+        <p>&#128205; ${esc(o.address)}${o.area ? " (" + esc(o.area) + ")" : ""}</p><p>Dukaan: ${esc(o.shopName)} &bull; ${items(o)}</p>${cash(o)}${o.tip ? `<p>&#128176; Tip: &#8377;${esc(o.tip)} (customer alag se cash dega)</p>` : ""}
         <div class="acts"><a class="alt" href="tel:${esc(o.customerPhone)}">&#128222; Call karo</a>
         <a class="alt" target="_blank" rel="noopener" href="${o.lat ? "https://www.google.com/maps/dir/?api=1&destination=" + o.lat + "," + o.lng : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(o.address)}">&#128506; Navigate</a></div>
         <div class="acts"><button class="ok" data-act="deliver" data-id="${o.id}">Deliver ho gaya, paisa le liya</button></div></div>`).join("") || `<p class="empty">Abhi koi delivery chal nahi rahi.</p>`);
@@ -207,7 +207,10 @@ const actions = {
   },
   async deliver(id) {
     if (!confirm("Customer se paisa le liya aur saamaan de diya?")) return;
-    await updateDoc(doc(db, "orders", id), { status: "delivered", deliveredAt: serverTimestamp(), ...(kmAcc.has(id) ? { riderKm: +kmAcc.get(id).toFixed(2) } : {}) });
+    const otp = (prompt("Customer se 4 ank ka OTP poochho aur likho") || "").trim();
+    if (!otp) throw { message: "OTP zaroori hai" };
+    try { await updateDoc(doc(db, "orders", id), { status: "delivered", deliveredAt: serverTimestamp(), otpTry: otp, ...(kmAcc.has(id) ? { riderKm: +kmAcc.get(id).toFixed(2) } : {}) }); }
+    catch (e) { throw e.code === "permission-denied" ? { message: "OTP galat hai, dobara try karo" } : e; }
     active.delete(id);
   }
 };
