@@ -77,13 +77,24 @@ const pickup = (s, o) => {
 const O = (f, v) => query(collection(db, "orders"), where(f, "==", v));
 let uid, me, tab = "new";
 const active = new Set(); let last = null;
+const hav = (a, b, c, d) => { const t = (x) => (x * Math.PI) / 180, R = 6371, p = t(c - a), q = t(d - b); const h = Math.sin(p / 2) ** 2 + Math.cos(t(a)) * Math.cos(t(c)) * Math.sin(q / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+const kmAcc = new Map(), wrote = new Map();
+function onPos(p) {
+  if (last && active.size) { const d = hav(last.latitude, last.longitude, p.coords.latitude, p.coords.longitude); if (d > 0.02 && d < 1) active.forEach((id) => kmAcc.set(id, (kmAcc.get(id) || 0) + d)); }
+  last = p.coords;
+}
 function gps() {
   if (!navigator.geolocation) return;
-  navigator.geolocation.watchPosition((p) => (last = p.coords), () => toast("Location permission do, warna customer ko live location nahi dikhegi"), { enableHighAccuracy: true, maximumAge: 5000 });
+  navigator.geolocation.watchPosition(onPos, () => toast("Location permission do, warna customer ko live location nahi dikhegi"), { enableHighAccuracy: true, maximumAge: 5000 });
   setInterval(() => {
     if (!last) return;
-    active.forEach((id) => updateDoc(doc(db, "orders", id), { riderLat: last.latitude, riderLng: last.longitude, riderAt: serverTimestamp(), riderName: me.name }).catch(() => {}));
-  }, 15000);
+    active.forEach((id) => {
+      const w = wrote.get(id);
+      if (w && hav(w.lat, w.lng, last.latitude, last.longitude) < 0.04) return;
+      wrote.set(id, { lat: last.latitude, lng: last.longitude });
+      updateDoc(doc(db, "orders", id), { riderLat: last.latitude, riderLng: last.longitude, riderAt: serverTimestamp(), riderName: me.name, riderKm: +(kmAcc.get(id) || 0).toFixed(2) }).catch(() => {});
+    });
+  }, 30000);
 }
 
 onAuthStateChanged(auth, async (u) => {
@@ -196,7 +207,7 @@ const actions = {
   },
   async deliver(id) {
     if (!confirm("Customer se paisa le liya aur saamaan de diya?")) return;
-    await updateDoc(doc(db, "orders", id), { status: "delivered", deliveredAt: serverTimestamp() });
+    await updateDoc(doc(db, "orders", id), { status: "delivered", deliveredAt: serverTimestamp(), ...(kmAcc.has(id) ? { riderKm: +kmAcc.get(id).toFixed(2) } : {}) });
     active.delete(id);
   }
 };
