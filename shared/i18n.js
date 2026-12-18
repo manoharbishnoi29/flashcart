@@ -211,6 +211,18 @@ Sound aur notification|Sound & notifications|साउंड और नोटि
 Sound band kar diya|Sound turned off|साउंड बंद कर दिया|સાઉન્ડ બંધ કર્યો
 Sound chalu kar diya|Sound turned on|साउंड चालू कर दिया|સાઉન્ડ ચાલુ કર્યો
 Notification chalu karo|Turn on notifications|नोटिफ़िकेशन चालू करो|નોટિફિકેશન ચાલુ કરો
+Password bhool gaye?|Forgot password?|पासवर्ड भूल गए?|પાસવર્ડ ભૂલી ગયા?
+Apna email likho|Enter your email|अपना ईमेल लिखो|તમારો ઇમેઇલ લખો
+Password badalne ka link email par bhej diya (Spam bhi dekho)|Password reset link sent to your email (check Spam too)|पासवर्ड बदलने का लिंक ईमेल पर भेज दिया (स्पैम भी देखो)|પાસવર્ડ બદલવાની લિંક ઇમેઇલ પર મોકલી (સ્પામ પણ જુઓ)
+Account delete karo|Delete account|अकाउंट डिलीट करो|એકાઉન્ટ ડિલીટ કરો
+Bill dekho|View bill|बिल देखो|બિલ જુઓ
+Stock ginti badlo|Change stock count|स्टॉक गिनती बदलो|સ્ટૉક ગણતરી બદલો
+Order accept karna baaki hai|Order waiting to be accepted|ऑर्डर स्वीकार करना बाकी है|ઓર્ડર સ્વીકારવાનો બાકી છે
+Dukaan order accept nahi kar rahi|Shop is not accepting the order|दुकान ऑर्डर स्वीकार नहीं कर रही|દુકાન ઓર્ડર સ્વીકારતી નથી
+Dukaan ne order accept nahi kiya, order cancel ho gaya|Shop did not accept, order cancelled|दुकान ने ऑर्डर स्वीकार नहीं किया, ऑर्डर रद्द हो गया|દુકાને ઓર્ડર સ્વીકાર્યો નહીં, ઓર્ડર રદ થયો
+Koi delivery boy online nahi hai|No delivery boy is online|कोई डिलीवरी बॉय ऑनलाइन नहीं है|કોઈ ડિલિવરી બૉય ઓનલાઇન નથી
+Order ko koi delivery boy nahi utha raha|No delivery boy is picking up the order|ऑर्डर को कोई डिलीवरी बॉय नहीं उठा रहा|ઓર્ડર કોઈ ડિલિવરી બૉય ઉપાડતો નથી
+Itna stock nahi hai|Not enough stock|इतना स्टॉक नहीं है|આટલો સ્ટૉક નથી
 Duty OFF karo|Go off duty|ड्यूटी बंद करो|ડ્યૂટી બંધ કરો
 Duty ON karo|Go on duty|ड्यूटी चालू करो|ડ્યૂટી ચાલુ કરો
 `;
