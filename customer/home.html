@@ -67,7 +67,7 @@ nav b{position:absolute;top:0;right:28%;background:var(--r);color:#fff;border-ra
 <script type="module">
 import { auth, db } from "../shared/firebase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { collection, getDocs, query, where, doc, getDoc, addDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { collection, getDocs, query, where, doc, getDoc, setDoc, addDoc, updateDoc, serverTimestamp, limit } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 import { openTrack, loadLeaflet } from "../shared/track.js";
 import { initMenu } from "../shared/menu.js";
@@ -103,22 +103,28 @@ onAuthStateChanged(auth, async (u) => {
   render();
 });
 $("#out").onclick = async () => { await signOut(auth); location.href = "login.html"; };
-$("#nav").onclick = (e) => { const b = e.target.closest("button"); if (b) { tab = b.dataset.t; curShop = null; render(); } };
+$("#nav").onclick = (e) => { const b = e.target.closest("button"); if (b) { tab = b.dataset.t; curShop = null; qv = ""; render(); } };
 
 const hav = (a, b, c, d) => { const t = (x) => (x * Math.PI) / 180, R = 6371, p = t(c - a), q = t(d - b); const h = Math.sin(p / 2) ** 2 + Math.cos(t(a)) * Math.cos(t(c)) * Math.sin(q / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+let coupon = null;
 function calcDelivery() {
-  const sh = (shopsCache || []).find((x) => x.id === cart.shopId);
+  const sh = (shopsCache || []).find((x) => x.id === cart.shopId), s = sub(), mo = +cfg.minOrder || 0;
+  if (mo && s < mo) return { err: "Kam se kam ₹" + mo + " ka order karo (abhi ₹" + s + ")" };
   if (!sh || sh.lat == null) return { err: "Is dukaan ne apni location set nahi ki, abhi order nahi ho sakta" };
   if (!pick) return { err: "Pehle map par apni location chuno" };
   const km = hav(sh.lat, sh.lng, pick.lat, pick.lng), max = +cfg.maxKm || 0;
   if (max && km > max) return { err: `Aap dukaan se ${km.toFixed(1)} km door ho (max ${max} km)` };
-  return { km, charge: Math.max(+(cfg.minCharge ?? 10), Math.round(km * +(cfg.ratePerKm ?? 10))) };
+  const base = Math.max(+(cfg.minCharge ?? 10), Math.round(km * +(cfg.ratePerKm ?? 10)));
+  let charge = base;
+  if (+cfg.freeAbove > 0 && s >= +cfg.freeAbove) charge = 0;
+  else if (coupon && s >= (+coupon.minOrder || 0)) charge = Math.max(0, base - (+coupon.off || 0));
+  return { km, charge, discount: base - charge };
 }
 function updateTotals() {
   if (!$("#dcv")) return;
   const r = calcDelivery(), s = sub(), b = $("#obtn");
   if (r.err) { $("#dkm").textContent = ""; $("#dcv").textContent = "-"; $("#tot").textContent = "-"; b.disabled = true; b.textContent = r.err; return; }
-  $("#dkm").textContent = "(" + r.km.toFixed(1) + " km)";
+  $("#dkm").textContent = "(" + r.km.toFixed(1) + " km" + (r.discount ? ", chhoot -₹" + r.discount : "") + ")";
   $("#dcv").innerHTML = "&#8377;" + r.charge; $("#tot").innerHTML = "&#8377;" + (s + r.charge);
   b.disabled = false; b.innerHTML = "Order karo &bull; &#8377;" + (s + r.charge);
 }
@@ -138,6 +144,7 @@ async function initPicker() {
     if (zoom) pmap.setView([lat, lng], zoom);
     $("#ploc").textContent = "\u2713 Location chun li gayi. Pin ko drag karke sahi jagah laga sakte ho."; updateTotals();
   };
+  window.fcSetPick = set;
   if (pick) set(pick.lat, pick.lng);
   updateTotals();
   pmap.on("click", (e) => set(e.latlng.lat, e.latlng.lng));
@@ -154,6 +161,7 @@ async function render() {
   catch (e) { $("#view").innerHTML = `<p class="empty">Error: ${esc(e.code || e.message)}</p>`; }
   scrollTo(0, y);
   if (tab === "cart" && !curShop && count()) initPicker();
+  applyQ();
 }
 
 const stepper = (p) => {
@@ -169,13 +177,19 @@ const views = {
       shopsCache = all.filter((s) => s.status === "approved" && toDate(s.planEnds) > new Date() && s.isOpen !== false);
     }
     if (!shopsCache.length) return `<h2>Dukaanein</h2><p class="empty">Abhi koi dukaan khuli nahi hai.</p>`;
-    return `<h2>Aapke paas ki dukaanein</h2>` + shopsCache.map((s) => `<div class="card shop" data-act="open" data-id="${s.id}">
-      <div class="ico">${EMOJI[s.category] || "&#127978;"}</div><div><b>${esc(s.shopName)}</b><p>${esc(s.category)}</p></div></div>`).join("");
+    askPos();
+    const fav = favs();
+    const rows = shopsCache.map((s) => ({ s, km: myPos && s.lat != null ? hav(myPos.lat, myPos.lng, s.lat, s.lng) : null, open: inTime(s) }))
+      .sort((a, b) => (b.open - a.open) || (fav.includes(b.s.id) - fav.includes(a.s.id)) || ((a.km ?? 9e9) - (b.km ?? 9e9)));
+    return `<h2>Aapke paas ki dukaanein</h2><input id="q" placeholder="Dukaan ya category dhundo" value="${esc(qv)}" style="margin-bottom:12px">` + rows.map(({ s, km, open }) =>
+      `<div class="card shop" ${open ? `data-act="open" data-id="${s.id}"` : `style="opacity:.55"`} data-q="${esc((s.shopName + " " + s.category).toLowerCase())}">
+      <div class="ico">${EMOJI[s.category] || "&#127978;"}</div><div style="flex:1"><b>${esc(s.shopName)}</b><p>${esc(s.category)}${km != null ? " &bull; " + km.toFixed(1) + " km &bull; ~" + (10 + Math.round(km * 4)) + " min" : ""}</p>${open ? "" : `<p style="color:#c62828">Abhi band hai${s.openAt ? ", " + esc(s.openAt) + " baje khulegi" : ""}</p>`}</div>
+      <button data-act="fav" data-id="${s.id}" style="border:0;background:none;font-size:22px">${fav.includes(s.id) ? "&#10084;&#65039;" : "&#129293;"}</button></div>`).join("");
   },
 
   async shop() {
-    return `<button class="back" data-act="back">&larr; Saari dukaanein</button><h2>${esc(curShop.shopName)}</h2>` +
-      (prods.map((p) => `<div class="card row"><div class="row" style="justify-content:flex-start">${p.img ? `<img class="pimg" src="${esc(p.img)}" alt="">` : ""}<div><b>${esc(p.name)}</b><p>${esc(p.unit)} &bull; &#8377;${esc(p.price)}${p.qty != null && p.qty <= 5 ? ` &bull; <b style="color:#c62828">Sirf ${esc(p.qty)} bacha hai</b>` : ""}</p></div></div>${stepper(p)}</div>`).join("") || `<p class="empty">Is dukaan mein abhi saamaan nahi hai.</p>`);
+    return `<button class="back" data-act="back">&larr; Saari dukaanein</button><h2>${esc(curShop.shopName)}</h2>${curShop.rating ? `<p style="margin:-6px 0 10px;font-weight:600">&#11088; ${curShop.rating.avg.toFixed(1)} (${curShop.rating.n})</p>` : ""}<input id="q" placeholder="Saamaan dhundo" style="margin-bottom:12px">` +
+      (prods.map((p) => `<div class="card row" data-q="${esc(p.name.toLowerCase())}"><div class="row" style="justify-content:flex-start">${p.img ? `<img class="pimg" src="${esc(p.img)}" alt="">` : ""}<div><b>${esc(p.name)}</b><p>${esc(p.unit)} &bull; &#8377;${esc(p.price)}${p.qty != null && p.qty <= 5 ? ` &bull; <b style="color:#c62828">Sirf ${esc(p.qty)} bacha hai</b>` : ""}</p></div></div>${stepper(p)}</div>`).join("") || `<p class="empty">Is dukaan mein abhi saamaan nahi hai.</p>`);
   },
 
   async cart() {
@@ -189,10 +203,14 @@ const views = {
         ${areas.length ? `<div class="f"><label>Aapka area</label><select name="area" required><option value="">Area chuno</option>${areas.map((a) => `<option>${esc(a.name)}</option>`).join("")}</select></div>` : ""}
         <div class="f"><label>Delivery location (map par pin lagao) *</label><div id="pmap" style="height:240px;border-radius:12px;z-index:0"></div>
           <button type="button" id="pgps" class="add" style="margin-top:8px;width:100%">&#128205; Meri abhi ki location lo (GPS)</button><p id="ploc" style="margin-top:6px">Map par tap karke apne ghar ki jagah chuno.</p></div>
+        ${(me.addresses || []).length ? `<div class="f"><label>Saved pate</label><div class="row"><select id="adsel"><option value="">Naya pata</option>${me.addresses.map((a, i) => `<option value="${i}">${esc(a.label)}</option>`).join("")}</select><button type="button" id="adrm" class="add" style="color:#c62828;border-color:#c62828">Hatao</button></div></div>` : ""}
         <div class="f"><label>Ghar number / landmark</label><textarea name="address" placeholder="Ghar number, gali, landmark" required></textarea></div>
+        <div class="f"><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="saveAd" style="width:auto"> Is pate ko save karo</label><input name="adLabel" placeholder="Naam (jaise Ghar, Dukaan)" style="margin-top:6px"></div>
         <div class="f"><label>Payment ka tareeka</label>
           <label style="display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;margin-bottom:6px"><input type="radio" name="pay" value="cod" checked style="width:auto"> Cash on delivery</label>
           ${cfg.upiId ? `<label style="display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600"><input type="radio" name="pay" value="upi" style="width:auto"> Online (UPI) &mdash; order ke baad pay karo</label>` : ""}</div>
+        <div class="f"><label>Coupon code (optional)</label><div class="row"><input id="cpn" placeholder="CODE" style="text-transform:uppercase"><button type="button" id="cpb" class="add">Lagao</button></div><p id="cpm" style="margin-top:4px"></p></div>
+        <div class="f"><label>Delivery boy ko tip (cash mein, optional)</label><select name="tip"><option value="0">Koi tip nahi</option><option value="10">&#8377;10</option><option value="20">&#8377;20</option><option value="30">&#8377;30</option><option value="50">&#8377;50</option></select></div>
         <button class="big" id="obtn" disabled>Location chuno</button></form></div>`;
   },
 
@@ -201,13 +219,37 @@ const views = {
     if (!l.length) return `<h2>Mere orders</h2><p class="empty">Abhi tak koi order nahi diya.</p>`;
     const canC = (o) => o.status === "placed" && !["claimed", "paid"].includes(o.payStatus);
     autoCancel(l);
+    const otps = {}, rv = new Set();
+    await Promise.all([
+      ...l.filter((o) => ["accepted", "ready", "picked"].includes(o.status)).map(async (o) => { try { otps[o.id] = (await getDoc(doc(db, "otps", o.id))).data()?.code; } catch (e) {} }),
+      list(query(collection(db, "reviews"), where("customerId", "==", uid))).then((r) => r.forEach((x) => rv.add(x.id))).catch(() => {})
+    ]);
     return `<h2>Mere orders</h2>` + l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag ${esc(o.status)}">${esc(LABEL[o.status] || o.status)}</span></div>
       <p>#${esc(o.id.slice(0, 6).toUpperCase())} &bull; ${esc(toDate(o.createdAt)?.toLocaleDateString("en-IN"))}</p>
       <p>${(o.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ")}</p>
-      <p><b>Kul: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p>${o.status === "delivered" ? `<div style="margin-top:8px"><a class="add" style="display:inline-block;text-decoration:none" href="../bill.html?id=${o.id}" target="_blank">Bill dekho</a></div>` : ""}${o.payment === "upi" ? payBox(o) : ""}${["accepted", "ready", "picked"].includes(o.status) ? `<div style="margin-top:8px"><button class="add" data-act="track" data-id="${o.id}">&#128506; Live track karo</button></div>` : ""}${canC(o) ? `<div class="row" style="margin-top:8px"><button class="add" style="color:#c62828;border-color:#c62828" data-act="cancel" data-id="${o.id}">Order cancel karo</button><p>(dukaan accept karne se pehle tak)</p></div>` : o.status === "placed" ? `<p>Online pay ho chuka hai, cancel ke liye customer care se baat karo</p>` : ""}</div>`).join("");
+      <p><b>Kul: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p>${o.status === "delivered" ? `<div style="margin-top:8px"><a class="add" style="display:inline-block;text-decoration:none" href="../bill.html?id=${o.id}" target="_blank">Bill dekho</a> <button class="add" data-act="reorder" data-id="${o.id}">Dobara order karo</button></div>` : ""}${otps[o.id] ? `<p style="background:#fff7e0;border-radius:10px;padding:8px 10px;margin-top:8px"><b>Delivery OTP: ${esc(otps[o.id])}</b><br>Ye code delivery boy ko tab batao jab saamaan mil jaye.</p>` : ""}${o.status === "delivered" ? (rv.has(o.id) ? `<p>&#11088; Aapne rating de di hai</p>` : `<div style="margin-top:8px"><button class="add" data-act="rate" data-id="${o.id}">&#11088; Rating do</button></div>`) : ""}${o.payment === "upi" ? payBox(o) : ""}${["accepted", "ready", "picked"].includes(o.status) ? `<div style="margin-top:8px"><button class="add" data-act="track" data-id="${o.id}">&#128506; Live track karo</button></div>` : ""}${canC(o) ? `<div class="row" style="margin-top:8px"><button class="add" style="color:#c62828;border-color:#c62828" data-act="cancel" data-id="${o.id}">Order cancel karo</button><p>(dukaan accept karne se pehle tak)</p></div>` : o.status === "placed" ? `<p>Online pay ho chuka hai, cancel ke liye customer care se baat karo</p>` : ""}</div>`).join("");
   }
 };
 
+let qv = "", myPos = null;
+try { myPos = JSON.parse(localStorage.getItem("fc_pos")); } catch (e) {}
+function askPos() {
+  if (!navigator.geolocation || askPos.done) return;
+  askPos.done = 1;
+  navigator.geolocation.getCurrentPosition((p) => {
+    myPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+    try { localStorage.setItem("fc_pos", JSON.stringify(myPos)); } catch (e) {}
+    if (tab === "shops" && !curShop) render();
+  }, () => {}, { maximumAge: 600000, timeout: 10000 });
+}
+function inTime(s) {
+  if (!s.openAt || !s.closeAt) return true;
+  const n = new Date(), m = n.getHours() * 60 + n.getMinutes(), [a, b] = s.openAt.split(":").map(Number), [c, d] = s.closeAt.split(":").map(Number), o = a * 60 + b, x = c * 60 + d;
+  return o <= x ? m >= o && m < x : m >= o || m < x;
+}
+const favs = () => { try { return JSON.parse(localStorage.getItem("fc_fav")) || []; } catch (e) { return []; } };
+function applyQ() { document.querySelectorAll("[data-q]").forEach((c) => (c.style.display = c.dataset.q.includes(qv) ? "" : "none")); }
+document.addEventListener("input", (e) => { if (e.target.id === "q") { qv = e.target.value.toLowerCase(); applyQ(); } });
 async function autoCancel(l) {
   const mins = +(cfg.autoCancelMin ?? 10);
   if (!mins) return;
@@ -227,6 +269,14 @@ const payBox = (o) => {
   return `<div style="background:#f0fbf2;border-radius:12px;padding:10px;margin-top:8px"><b>Online pay karo: &#8377;${esc(o.total)}</b><div style="margin:8px 0"><a class="add" style="display:inline-block;text-decoration:none" href="${link}">UPI app kholo</a></div><p>Pay karne ke baad UTR / Transaction ID (12 ank) likho:</p><div class="row" style="margin-top:6px"><input id="utr-${o.id}" inputmode="numeric" maxlength="12" placeholder="UTR number"><button class="add" data-act="claim" data-id="${o.id}">Bhej do</button></div></div>`;
 };
 const actions = {
+  async rate(id) {
+    const o = (await getDoc(doc(db, "orders", id))).data();
+    const s = +prompt("Dukaan ko kitne star dene hain? (1 se 5)"), r = +prompt("Delivery boy ko kitne star dene hain? (1 se 5)");
+    if (!(s >= 1 && s <= 5 && r >= 1 && r <= 5)) throw { message: "1 se 5 ke beech number likho" };
+    const c = (prompt("Kuch likhna hai? (optional)") || "").trim().slice(0, 200);
+    await setDoc(doc(db, "reviews", id), { orderId: id, shopId: o.shopId, riderId: o.deliveryId || null, customerId: uid, shopRating: Math.round(s), riderRating: Math.round(r), comment: c, createdAt: serverTimestamp() });
+  },
+  fav(id) { const f = favs(), i = f.indexOf(id); if (i < 0) f.push(id); else f.splice(i, 1); try { localStorage.setItem("fc_fav", JSON.stringify(f)); } catch (e) {} },
   async claim(id) {
     const v = ($("#utr-" + id).value || "").trim();
     if (!/^\d{12}$/.test(v)) throw { message: "UTR 12 ank ka hona chahiye" };
@@ -235,9 +285,23 @@ const actions = {
   async open(id) {
     curShop = shopsCache.find((s) => s.id === id);
     prods = (await list(query(collection(db, "products"), where("shopId", "==", id)))).filter((p) => p.inStock);
+    qv = "";
+    try { const rs = await list(query(collection(db, "reviews"), where("shopId", "==", id), limit(50))); curShop = { ...curShop, rating: rs.length ? { avg: rs.reduce((a, r) => a + r.shopRating, 0) / rs.length, n: rs.length } : null }; } catch (e) {}
     scrollTo(0, 0);
   },
-  back() { curShop = null; },
+  back() { curShop = null; qv = ""; },
+  async reorder(id) {
+    const o = (await getDoc(doc(db, "orders", id))).data();
+    if (!shopsCache) shopsCache = (await list(collection(db, "shops"))).filter((s) => s.status === "approved" && toDate(s.planEnds) > new Date() && s.isOpen !== false);
+    const shop = shopsCache.find((s) => s.id === o.shopId);
+    if (!shop) throw { message: "Ye dukaan abhi band hai" };
+    prods = (await list(query(collection(db, "products"), where("shopId", "==", o.shopId)))).filter((p) => p.inStock);
+    cart = { shopId: shop.id, shopName: shop.shopName, items: {} };
+    (o.items || []).forEach((i) => { const p = prods.find((x) => x.id === i.pid); if (p) cart.items[p.id] = { name: p.name, price: p.price, unit: p.unit, qty: Math.min(i.qty, p.qty ?? i.qty) }; });
+    save(); curShop = null;
+    if (!count()) throw { message: "Ab ye saamaan available nahi hai" };
+    tab = "cart";
+  },
   track(id) { openTrack(id); },
   async cancel(id) {
     if (!confirm("Order cancel karna hai?")) return;
@@ -267,6 +331,28 @@ document.addEventListener("click", async (e) => {
   render();
 });
 
+document.addEventListener("click", async (e) => {
+  if (e.target.id === "cpb") {
+    const code = ($("#cpn").value || "").trim().toUpperCase(), m = $("#cpm");
+    try {
+      const sn = code ? await getDoc(doc(db, "coupons", code)) : null, c = sn && sn.exists() ? sn.data() : null;
+      if (!c || c.active === false || (c.expires && c.expires < new Date().toLocaleDateString("en-CA"))) throw { message: "Ye coupon sahi nahi hai ya khatam ho gaya" };
+      if (sub() < (+c.minOrder || 0)) throw { message: "Is coupon ke liye kam se kam ₹" + c.minOrder + " ka order chahiye" };
+      coupon = c; m.style.color = "#0c831f"; m.textContent = "Coupon laga: delivery charge mein " + (+c.off >= 999 ? "poori chhoot" : "₹" + c.off + " ki chhoot"); updateTotals();
+    } catch (err) { coupon = null; m.style.color = "#c62828"; m.textContent = err.message || err.code; updateTotals(); }
+  } else if (e.target.id === "adrm") {
+    const i = $("#adsel").value;
+    if (i === "" || !confirm("Ye saved pata hataana hai?")) return;
+    try { const ad = me.addresses.filter((_, k) => k !== +i); await updateDoc(doc(db, "users", uid), { addresses: ad }); me.addresses = ad; render(); } catch (err) { toast("Error: " + (err.code || err.message)); }
+  }
+});
+document.addEventListener("change", (e) => {
+  if (e.target.id !== "adsel") return;
+  const a = (me.addresses || [])[e.target.value];
+  if (!a) return;
+  document.querySelector('[name="address"]').value = a.text; pick = { lat: a.lat, lng: a.lng };
+  if (window.fcSetPick) window.fcSetPick(a.lat, a.lng, 17); else updateTotals();
+});
 document.addEventListener("submit", async (e) => {
   const f = e.target.closest("[data-form]");
   if (!f) return;
@@ -278,8 +364,8 @@ document.addEventListener("submit", async (e) => {
     const dc = r.charge, s = sub();
     const payment = f.pay.value === "upi" && cfg.upiId ? "upi" : "cod";
     const sh = (shopsCache || []).find((x) => x.id === cart.shopId);
-    await addDoc(collection(db, "orders"), {
-      distanceKm: +r.km.toFixed(2), lat: pick.lat, lng: pick.lng, shopLat: sh?.lat ?? null, shopLng: sh?.lng ?? null,
+    const ref = await addDoc(collection(db, "orders"), {
+      coupon: coupon && r.discount > 0 ? coupon.code : null, discount: r.discount, tip: +f.tip.value || 0, distanceKm: +r.km.toFixed(2), lat: pick.lat, lng: pick.lng, shopLat: sh?.lat ?? null, shopLng: sh?.lng ?? null,
       customerId: uid, customerName: me.name, customerPhone: me.phone,
       shopId: cart.shopId, shopName: cart.shopName,
       items: Object.entries(cart.items).map(([pid, i]) => ({ pid, name: i.name, price: i.price, qty: i.qty })),
@@ -288,6 +374,11 @@ document.addEventListener("submit", async (e) => {
       payment, payStatus: payment === "upi" ? "pending" : "none", settled: false, status: "placed", deliveryId: null, createdAt: serverTimestamp()
     });
     cart = { shopId: null, shopName: "", items: {} }; save();
+    coupon = null;
+    if (f.saveAd && f.saveAd.checked && (me.addresses || []).length < 5 && f.address.value.trim()) {
+      try { const ad = [...(me.addresses || []), { label: (f.adLabel.value || "Pata").trim().slice(0, 20), text: f.address.value.trim(), lat: pick.lat, lng: pick.lng }]; await updateDoc(doc(db, "users", uid), { addresses: ad }); me.addresses = ad; } catch (e) {}
+    }
+    try { await setDoc(doc(db, "otps", ref.id), { code: String(1000 + Math.floor(Math.random() * 9000)), customerId: uid }); } catch (e) {}
     tab = "orders"; toast("Order ho gaya!"); render();
   } catch (err) { toast("Error: " + (err.code || err.message)); btn.disabled = false; }
 });
