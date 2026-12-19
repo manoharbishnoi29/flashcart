@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -58,9 +58,9 @@ nav b{position:absolute;top:0;right:28%;background:var(--r);color:#fff;border-ra
 <header><div class="brand"><img src="../shared/logo.png" alt="FlashCart" style="height:30px;display:block"></div><button id="out">Logout</button></header>
 <main id="view"><p class="empty">Loading...</p></main>
 <nav id="nav">
-<button data-t="shops"><i>&#127968;</i>Dukaanein</button>
+<button data-t="shops"><i>&#127968;</i>Shops</button>
 <button data-t="cart"><i>&#128722;</i>Cart<b id="cnt" hidden></b></button>
-<button data-t="orders"><i>&#128230;</i>Mere orders</button>
+<button data-t="orders"><i>&#128230;</i>My orders</button>
 </nav>
 <div id="toast"></div>
 
@@ -77,7 +77,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "show"; setTimeout(() => (e.className = ""), 2800); };
 const toDate = (d) => (d ? (d.toDate ? d.toDate() : new Date(d)) : null);
 const list = async (q) => (await getDocs(q)).docs.map((d) => ({ id: d.id, ...d.data() }));
-const LABEL = { placed: "Order mil gaya", accepted: "Dukaan ne accept kiya", ready: "Packing ho gayi", picked: "Raste mein hai", delivered: "Deliver ho gaya", cancelled: "Cancel" };
+const LABEL = { placed: "Order received", accepted: "Shop accepted", ready: "Packed", picked: "On the way", delivered: "Delivered", cancelled: "Cancel" };
 const EMOJI = { "Kirana / Grocery": "&#128722;", "Fruits & Vegetables": "&#127822;", "Dairy & Bakery": "&#129371;", "Medical / Pharmacy": "&#128138;", "Meat & Fish": "&#128031;", "Stationery": "&#9999;&#65039;", "Electronics": "&#128268;" };
 
 let uid, me, cfg = { deliveryCharge: 0 }, areas = [], tab = "shops", shopsCache = null, curShop = null, prods = [];
@@ -109,11 +109,11 @@ const hav = (a, b, c, d) => { const t = (x) => (x * Math.PI) / 180, R = 6371, p 
 let coupon = null;
 function calcDelivery() {
   const sh = (shopsCache || []).find((x) => x.id === cart.shopId), s = sub(), mo = +cfg.minOrder || 0;
-  if (mo && s < mo) return { err: "Kam se kam ₹" + mo + " ka order karo (abhi ₹" + s + ")" };
-  if (!sh || sh.lat == null) return { err: "Is dukaan ne apni location set nahi ki, abhi order nahi ho sakta" };
-  if (!pick) return { err: "Pehle map par apni location chuno" };
+  if (mo && s < mo) return { err: "Minimum order is ₹" + mo + " (your cart: ₹" + s + ")" };
+  if (!sh || sh.lat == null) return { err: "This shop has not set its location, so ordering is not possible right now" };
+  if (!pick) return { err: "Please choose your location on the map first" };
   const km = hav(sh.lat, sh.lng, pick.lat, pick.lng), max = +cfg.maxKm || 0;
-  if (max && km > max) return { err: `Aap dukaan se ${km.toFixed(1)} km door ho (max ${max} km)` };
+  if (max && km > max) return { err: `You are ${km.toFixed(1)} km from the shop (max ${max} km)` };
   const base = Math.max(+(cfg.minCharge ?? 10), Math.round(km * +(cfg.ratePerKm ?? 10)));
   let charge = base;
   if (+cfg.freeAbove > 0 && s >= +cfg.freeAbove) charge = 0;
@@ -124,15 +124,15 @@ function updateTotals() {
   if (!$("#dcv")) return;
   const r = calcDelivery(), s = sub(), b = $("#obtn");
   if (r.err) { $("#dkm").textContent = ""; $("#dcv").textContent = "-"; $("#tot").textContent = "-"; b.disabled = true; b.textContent = r.err; return; }
-  $("#dkm").textContent = "(" + r.km.toFixed(1) + " km" + (r.discount ? ", chhoot -₹" + r.discount : "") + ")";
+  $("#dkm").textContent = "(" + r.km.toFixed(1) + " km" + (r.discount ? ", discount -₹" + r.discount : "") + ")";
   $("#dcv").innerHTML = "&#8377;" + r.charge; $("#tot").innerHTML = "&#8377;" + (s + r.charge);
-  b.disabled = false; b.innerHTML = "Order karo &bull; &#8377;" + (s + r.charge);
+  b.disabled = false; b.innerHTML = "Place order &bull; &#8377;" + (s + r.charge);
 }
 let pick = null, pmap, pmark, autoTried = false;
 async function initPicker() {
   if (!$("#pmap")) return;
   let L;
-  try { L = await loadLeaflet(); } catch (e) { return toast("Map load nahi hua, internet check karo"); }
+  try { L = await loadLeaflet(); } catch (e) { return toast("Map failed to load, please check your internet"); }
   if (!$("#pmap")) return;
   pmap = L.map("pmap").setView(pick ? [pick.lat, pick.lng] : [22.5, 79], pick ? 17 : 5);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(pmap);
@@ -142,13 +142,13 @@ async function initPicker() {
     if (pmark) pmark.setLatLng([lat, lng]);
     else { pmark = L.marker([lat, lng], { draggable: true }).addTo(pmap); pmark.on("dragend", () => { const p = pmark.getLatLng(); pick = { lat: p.lat, lng: p.lng }; }); }
     if (zoom) pmap.setView([lat, lng], zoom);
-    $("#ploc").textContent = "\u2713 Location chun li gayi. Pin ko drag karke sahi jagah laga sakte ho."; updateTotals();
+    $("#ploc").textContent = "\u2713 Location selected. You can drag the pin to adjust it."; updateTotals();
   };
   window.fcSetPick = set;
   if (pick) set(pick.lat, pick.lng);
   updateTotals();
   pmap.on("click", (e) => set(e.latlng.lat, e.latlng.lng));
-  const gps = () => navigator.geolocation.getCurrentPosition((p) => set(p.coords.latitude, p.coords.longitude, 17), () => toast("GPS permission do, ya map par tap karke pin lagao"), { enableHighAccuracy: true, timeout: 15000 });
+  const gps = () => navigator.geolocation.getCurrentPosition((p) => set(p.coords.latitude, p.coords.longitude, 17), () => toast("Allow GPS permission, or tap the map to drop a pin"), { enableHighAccuracy: true, timeout: 15000 });
   $("#pgps").onclick = gps;
   if (!pick && !autoTried) { autoTried = true; gps(); }
 }
@@ -176,47 +176,47 @@ const views = {
       const all = await list(collection(db, "shops"));
       shopsCache = all.filter((s) => s.status === "approved" && toDate(s.planEnds) > new Date() && s.isOpen !== false);
     }
-    if (!shopsCache.length) return `<h2>Dukaanein</h2><p class="empty">Abhi koi dukaan khuli nahi hai.</p>`;
+    if (!shopsCache.length) return `<h2>Shops</h2><p class="empty">No shops are open right now.</p>`;
     askPos();
     const fav = favs();
     const rows = shopsCache.map((s) => ({ s, km: myPos && s.lat != null ? hav(myPos.lat, myPos.lng, s.lat, s.lng) : null, open: inTime(s) }))
       .sort((a, b) => (b.open - a.open) || (fav.includes(b.s.id) - fav.includes(a.s.id)) || ((a.km ?? 9e9) - (b.km ?? 9e9)));
-    return `<h2>Aapke paas ki dukaanein</h2><input id="q" placeholder="Dukaan ya category dhundo" value="${esc(qv)}" style="margin-bottom:12px">` + rows.map(({ s, km, open }) =>
+    return `<h2>Shops near you</h2><input id="q" placeholder="Search shop or category" value="${esc(qv)}" style="margin-bottom:12px">` + rows.map(({ s, km, open }) =>
       `<div class="card shop" ${open ? `data-act="open" data-id="${s.id}"` : `style="opacity:.55"`} data-q="${esc((s.shopName + " " + s.category).toLowerCase())}">
-      <div class="ico">${EMOJI[s.category] || "&#127978;"}</div><div style="flex:1"><b>${esc(s.shopName)}</b><p>${esc(s.category)}${km != null ? " &bull; " + km.toFixed(1) + " km &bull; ~" + (10 + Math.round(km * 4)) + " min" : ""}</p>${open ? "" : `<p style="color:#c62828">Abhi band hai${s.openAt ? ", " + esc(s.openAt) + " baje khulegi" : ""}</p>`}</div>
+      <div class="ico">${EMOJI[s.category] || "&#127978;"}</div><div style="flex:1"><b>${esc(s.shopName)}</b><p>${esc(s.category)}${km != null ? " &bull; " + km.toFixed(1) + " km &bull; ~" + (10 + Math.round(km * 4)) + " min" : ""}</p>${open ? "" : `<p style="color:#c62828">Closed now${s.openAt ? ", " + esc(s.openAt) + " baje khulegi" : ""}</p>`}</div>
       <button data-act="fav" data-id="${s.id}" style="border:0;background:none;font-size:22px">${fav.includes(s.id) ? "&#10084;&#65039;" : "&#129293;"}</button></div>`).join("");
   },
 
   async shop() {
-    return `<button class="back" data-act="back">&larr; Saari dukaanein</button><h2>${esc(curShop.shopName)}</h2>${curShop.rating ? `<p style="margin:-6px 0 10px;font-weight:600">&#11088; ${curShop.rating.avg.toFixed(1)} (${curShop.rating.n})</p>` : ""}<input id="q" placeholder="Saamaan dhundo" style="margin-bottom:12px">` +
-      (prods.map((p) => `<div class="card row" data-q="${esc(p.name.toLowerCase())}"><div class="row" style="justify-content:flex-start">${p.img ? `<img class="pimg" src="${esc(p.img)}" alt="">` : ""}<div><b>${esc(p.name)}</b><p>${esc(p.unit)} &bull; &#8377;${esc(p.price)}${p.qty != null && p.qty <= 5 ? ` &bull; <b style="color:#c62828">Sirf ${esc(p.qty)} bacha hai</b>` : ""}</p></div></div>${stepper(p)}</div>`).join("") || `<p class="empty">Is dukaan mein abhi saamaan nahi hai.</p>`);
+    return `<button class="back" data-act="back">&larr; All shops</button><h2>${esc(curShop.shopName)}</h2>${curShop.rating ? `<p style="margin:-6px 0 10px;font-weight:600">&#11088; ${curShop.rating.avg.toFixed(1)} (${curShop.rating.n})</p>` : ""}<input id="q" placeholder="Search items" style="margin-bottom:12px">` +
+      (prods.map((p) => `<div class="card row" data-q="${esc(p.name.toLowerCase())}"><div class="row" style="justify-content:flex-start">${p.img ? `<img class="pimg" src="${esc(p.img)}" alt="">` : ""}<div><b>${esc(p.name)}</b><p>${esc(p.unit)} &bull; &#8377;${esc(p.price)}${p.qty != null && p.qty <= 5 ? ` &bull; <b style="color:#c62828">Only ${esc(p.qty)} left</b>` : ""}</p></div></div>${stepper(p)}</div>`).join("") || `<p class="empty">This shop has no items right now.</p>`);
   },
 
   async cart() {
     const n = count();
-    if (!n) return `<h2>Cart</h2><p class="empty">Cart khaali hai. Kisi dukaan se saamaan chuno.</p>`;
+    if (!n) return `<h2>Cart</h2><p class="empty">Your cart is empty. Pick items from a shop.</p>`;
     const dc = +cfg.deliveryCharge || 0, s = sub();
     return `<h2>Cart &mdash; ${esc(cart.shopName)}</h2>` +
       Object.entries(cart.items).map(([id, i]) => `<div class="card row"><div><b>${esc(i.name)}</b><p>${esc(i.unit)} &bull; &#8377;${esc(i.price)}</p></div>${stepper({ id })}</div>`).join("") +
-      `<div class="card sum"><div><span>Saamaan ka total</span><span>&#8377;${s}</span></div><div><span>Delivery charge <small id="dkm"></small></span><span id="dcv">-</span></div><div class="t"><span>Kul dena hai</span><span id="tot">-</span></div></div>
+      `<div class="card sum"><div><span>Items total</span><span>&#8377;${s}</span></div><div><span>Delivery charge <small id="dkm"></small></span><span id="dcv">-</span></div><div class="t"><span>Total to pay</span><span id="tot">-</span></div></div>
       <div class="card"><form data-form="order">
-        ${areas.length ? `<div class="f"><label>Aapka area</label><select name="area" required><option value="">Area chuno</option>${areas.map((a) => `<option>${esc(a.name)}</option>`).join("")}</select></div>` : ""}
-        <div class="f"><label>Delivery location (map par pin lagao) *</label><div id="pmap" style="height:240px;border-radius:12px;z-index:0"></div>
-          <button type="button" id="pgps" class="add" style="margin-top:8px;width:100%">&#128205; Meri abhi ki location lo (GPS)</button><p id="ploc" style="margin-top:6px">Map par tap karke apne ghar ki jagah chuno.</p></div>
-        ${(me.addresses || []).length ? `<div class="f"><label>Saved pate</label><div class="row"><select id="adsel"><option value="">Naya pata</option>${me.addresses.map((a, i) => `<option value="${i}">${esc(a.label)}</option>`).join("")}</select><button type="button" id="adrm" class="add" style="color:#c62828;border-color:#c62828">Hatao</button></div></div>` : ""}
-        <div class="f"><label>Ghar number / landmark</label><textarea name="address" placeholder="Ghar number, gali, landmark" required></textarea></div>
-        <div class="f"><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="saveAd" style="width:auto"> Is pate ko save karo</label><input name="adLabel" placeholder="Naam (jaise Ghar, Dukaan)" style="margin-top:6px"></div>
-        <div class="f"><label>Payment ka tareeka</label>
+        ${areas.length ? `<div class="f"><label>Your area</label><select name="area" required><option value="">Choose area</option>${areas.map((a) => `<option>${esc(a.name)}</option>`).join("")}</select></div>` : ""}
+        <div class="f"><label>Delivery location (drop a pin on the map) *</label><div id="pmap" style="height:240px;border-radius:12px;z-index:0"></div>
+          <button type="button" id="pgps" class="add" style="margin-top:8px;width:100%">&#128205; Use my current location (GPS)</button><p id="ploc" style="margin-top:6px">Tap on the map to choose your home location.</p></div>
+        ${(me.addresses || []).length ? `<div class="f"><label>Saved addresses</label><div class="row"><select id="adsel"><option value="">New address</option>${me.addresses.map((a, i) => `<option value="${i}">${esc(a.label)}</option>`).join("")}</select><button type="button" id="adrm" class="add" style="color:#c62828;border-color:#c62828">Remove</button></div></div>` : ""}
+        <div class="f"><label>House no. / landmark</label><textarea name="address" placeholder="House no., street, landmark" required></textarea></div>
+        <div class="f"><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="saveAd" style="width:auto"> Save this address</label><input name="adLabel" placeholder="Name (e.g. Home, Shop)" style="margin-top:6px"></div>
+        <div class="f"><label>Payment method</label>
           <label style="display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;margin-bottom:6px"><input type="radio" name="pay" value="cod" checked style="width:auto"> Cash on delivery</label>
-          ${cfg.upiId ? `<label style="display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600"><input type="radio" name="pay" value="upi" style="width:auto"> Online (UPI) &mdash; order ke baad pay karo</label>` : ""}</div>
-        <div class="f"><label>Coupon code (optional)</label><div class="row"><input id="cpn" placeholder="CODE" style="text-transform:uppercase"><button type="button" id="cpb" class="add">Lagao</button></div><p id="cpm" style="margin-top:4px"></p></div>
-        <div class="f"><label>Delivery boy ko tip (cash mein, optional)</label><select name="tip"><option value="0">Koi tip nahi</option><option value="10">&#8377;10</option><option value="20">&#8377;20</option><option value="30">&#8377;30</option><option value="50">&#8377;50</option></select></div>
-        <button class="big" id="obtn" disabled>Location chuno</button></form></div>`;
+          ${cfg.upiId ? `<label style="display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600"><input type="radio" name="pay" value="upi" style="width:auto"> Online (UPI) &mdash; pay after placing the order</label>` : ""}</div>
+        <div class="f"><label>Coupon code (optional)</label><div class="row"><input id="cpn" placeholder="CODE" style="text-transform:uppercase"><button type="button" id="cpb" class="add">Apply</button></div><p id="cpm" style="margin-top:4px"></p></div>
+        <div class="f"><label>Tip for delivery boy (cash, optional)</label><select name="tip"><option value="0">No tip</option><option value="10">&#8377;10</option><option value="20">&#8377;20</option><option value="30">&#8377;30</option><option value="50">&#8377;50</option></select></div>
+        <button class="big" id="obtn" disabled>Choose location</button></form></div>`;
   },
 
   async orders() {
     const l = (await list(query(collection(db, "orders"), where("customerId", "==", uid)))).sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
-    if (!l.length) return `<h2>Mere orders</h2><p class="empty">Abhi tak koi order nahi diya.</p>`;
+    if (!l.length) return `<h2>My orders</h2><p class="empty">You haven't placed any order yet.</p>`;
     const canC = (o) => o.status === "placed" && !["claimed", "paid"].includes(o.payStatus);
     autoCancel(l);
     const otps = {}, rv = new Set();
@@ -224,10 +224,10 @@ const views = {
       ...l.filter((o) => ["accepted", "ready", "picked"].includes(o.status)).map(async (o) => { try { otps[o.id] = (await getDoc(doc(db, "otps", o.id))).data()?.code; } catch (e) {} }),
       list(query(collection(db, "reviews"), where("customerId", "==", uid))).then((r) => r.forEach((x) => rv.add(x.id))).catch(() => {})
     ]);
-    return `<h2>Mere orders</h2>` + l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag ${esc(o.status)}">${esc(LABEL[o.status] || o.status)}</span></div>
+    return `<h2>My orders</h2>` + l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag ${esc(o.status)}">${esc(LABEL[o.status] || o.status)}</span></div>
       <p>#${esc(o.id.slice(0, 6).toUpperCase())} &bull; ${esc(toDate(o.createdAt)?.toLocaleDateString("en-IN"))}</p>
       <p>${(o.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ")}</p>
-      <p><b>Kul: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p>${o.status === "delivered" ? `<div style="margin-top:8px"><a class="add" style="display:inline-block;text-decoration:none" href="../bill.html?id=${o.id}" target="_blank">Bill dekho</a> <button class="add" data-act="reorder" data-id="${o.id}">Dobara order karo</button></div>` : ""}${otps[o.id] ? `<p style="background:#fff7e0;border-radius:10px;padding:8px 10px;margin-top:8px"><b>Delivery OTP: ${esc(otps[o.id])}</b><br>Ye code delivery boy ko tab batao jab saamaan mil jaye.</p>` : ""}${o.status === "delivered" ? (rv.has(o.id) ? `<p>&#11088; Aapne rating de di hai</p>` : `<div style="margin-top:8px"><button class="add" data-act="rate" data-id="${o.id}">&#11088; Rating do</button></div>`) : ""}${o.payment === "upi" ? payBox(o) : ""}${["accepted", "ready", "picked"].includes(o.status) ? `<div style="margin-top:8px"><button class="add" data-act="track" data-id="${o.id}">&#128506; Live track karo</button></div>` : ""}${canC(o) ? `<div class="row" style="margin-top:8px"><button class="add" style="color:#c62828;border-color:#c62828" data-act="cancel" data-id="${o.id}">Order cancel karo</button><p>(dukaan accept karne se pehle tak)</p></div>` : o.status === "placed" ? `<p>Online pay ho chuka hai, cancel ke liye customer care se baat karo</p>` : ""}</div>`).join("");
+      <p><b>Kul: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p>${o.status === "delivered" ? `<div style="margin-top:8px"><a class="add" style="display:inline-block;text-decoration:none" href="../bill.html?id=${o.id}" target="_blank">View bill</a> <button class="add" data-act="reorder" data-id="${o.id}">Order again</button></div>` : ""}${otps[o.id] ? `<p style="background:#fff7e0;border-radius:10px;padding:8px 10px;margin-top:8px"><b>Delivery OTP: ${esc(otps[o.id])}</b><br>Tell this code to the delivery boy only when you receive the items.</p>` : ""}${o.status === "delivered" ? (rv.has(o.id) ? `<p>&#11088; You have rated this order</p>` : `<div style="margin-top:8px"><button class="add" data-act="rate" data-id="${o.id}">&#11088; Rating do</button></div>`) : ""}${o.payment === "upi" ? payBox(o) : ""}${["accepted", "ready", "picked"].includes(o.status) ? `<div style="margin-top:8px"><button class="add" data-act="track" data-id="${o.id}">&#128506; Track live</button></div>` : ""}${canC(o) ? `<div class="row" style="margin-top:8px"><button class="add" style="color:#c62828;border-color:#c62828" data-act="cancel" data-id="${o.id}">Cancel order</button><p>(until the shop accepts)</p></div>` : o.status === "placed" ? `<p>Already paid online, contact customer care to cancel</p>` : ""}</div>`).join("");
   }
 };
 
@@ -256,30 +256,30 @@ async function autoCancel(l) {
   for (const o of l) {
     const t = toDate(o.createdAt);
     if (o.status === "placed" && ["none", "pending"].includes(o.payStatus || "none") && t && Date.now() - t > mins * 60000) {
-      try { await updateDoc(doc(db, "orders", o.id), { status: "cancelled" }); toast("Dukaan ne order accept nahi kiya, order cancel ho gaya"); } catch (e) {}
+      try { await updateDoc(doc(db, "orders", o.id), { status: "cancelled" }); toast("Shop did not accept, order cancelled"); } catch (e) {}
     }
   }
 }
 const payBox = (o) => {
   if (o.status === "cancelled") return "";
-  if (o.payStatus === "paid") return `<p><b style="color:#0c831f">&#10003; Online payment mil gaya</b></p>`;
-  if (o.payStatus === "claimed") return `<p>Payment verify ho raha hai (UTR ${esc(o.utr)})</p>`;
-  if (o.payStatus === "failed") return `<p style="color:#c62828"><b>Payment nahi mila.</b> Customer care se baat karo.</p>`;
+  if (o.payStatus === "paid") return `<p><b style="color:#0c831f">&#10003; Online payment received</b></p>`;
+  if (o.payStatus === "claimed") return `<p>Payment is being verified (UTR ${esc(o.utr)})</p>`;
+  if (o.payStatus === "failed") return `<p style="color:#c62828"><b>Payment not received.</b> Please contact customer care.</p>`;
   const link = `upi://pay?pa=${encodeURIComponent(cfg.upiId)}&pn=${encodeURIComponent(cfg.payeeName || "FlashCart")}&am=${o.total}&cu=INR&tn=${encodeURIComponent("FlashCart " + o.id.slice(0, 6).toUpperCase())}`;
-  return `<div style="background:#f0fbf2;border-radius:12px;padding:10px;margin-top:8px"><b>Online pay karo: &#8377;${esc(o.total)}</b><div style="margin:8px 0"><a class="add" style="display:inline-block;text-decoration:none" href="${link}">UPI app kholo</a></div><p>Pay karne ke baad UTR / Transaction ID (12 ank) likho:</p><div class="row" style="margin-top:6px"><input id="utr-${o.id}" inputmode="numeric" maxlength="12" placeholder="UTR number"><button class="add" data-act="claim" data-id="${o.id}">Bhej do</button></div></div>`;
+  return `<div style="background:#f0fbf2;border-radius:12px;padding:10px;margin-top:8px"><b>Pay online: &#8377;${esc(o.total)}</b><div style="margin:8px 0"><a class="add" style="display:inline-block;text-decoration:none" href="${link}">Open UPI app</a></div><p>After paying, enter the UTR / Transaction ID (12 digits):</p><div class="row" style="margin-top:6px"><input id="utr-${o.id}" inputmode="numeric" maxlength="12" placeholder="UTR number"><button class="add" data-act="claim" data-id="${o.id}">Submit</button></div></div>`;
 };
 const actions = {
   async rate(id) {
     const o = (await getDoc(doc(db, "orders", id))).data();
-    const s = +prompt("Dukaan ko kitne star dene hain? (1 se 5)"), r = +prompt("Delivery boy ko kitne star dene hain? (1 se 5)");
-    if (!(s >= 1 && s <= 5 && r >= 1 && r <= 5)) throw { message: "1 se 5 ke beech number likho" };
-    const c = (prompt("Kuch likhna hai? (optional)") || "").trim().slice(0, 200);
+    const s = +prompt("How many stars for the shop? (1 to 5)"), r = +prompt("How many stars for the delivery boy? (1 to 5)");
+    if (!(s >= 1 && s <= 5 && r >= 1 && r <= 5)) throw { message: "Enter a number between 1 and 5" };
+    const c = (prompt("Any comments? (optional)") || "").trim().slice(0, 200);
     await setDoc(doc(db, "reviews", id), { orderId: id, shopId: o.shopId, riderId: o.deliveryId || null, customerId: uid, shopRating: Math.round(s), riderRating: Math.round(r), comment: c, createdAt: serverTimestamp() });
   },
   fav(id) { const f = favs(), i = f.indexOf(id); if (i < 0) f.push(id); else f.splice(i, 1); try { localStorage.setItem("fc_fav", JSON.stringify(f)); } catch (e) {} },
   async claim(id) {
     const v = ($("#utr-" + id).value || "").trim();
-    if (!/^\d{12}$/.test(v)) throw { message: "UTR 12 ank ka hona chahiye" };
+    if (!/^\d{12}$/.test(v)) throw { message: "UTR must be 12 digits" };
     await updateDoc(doc(db, "orders", id), { payStatus: "claimed", utr: v });
   },
   async open(id) {
@@ -294,28 +294,28 @@ const actions = {
     const o = (await getDoc(doc(db, "orders", id))).data();
     if (!shopsCache) shopsCache = (await list(collection(db, "shops"))).filter((s) => s.status === "approved" && toDate(s.planEnds) > new Date() && s.isOpen !== false);
     const shop = shopsCache.find((s) => s.id === o.shopId);
-    if (!shop) throw { message: "Ye dukaan abhi band hai" };
+    if (!shop) throw { message: "This shop is closed right now" };
     prods = (await list(query(collection(db, "products"), where("shopId", "==", o.shopId)))).filter((p) => p.inStock);
     cart = { shopId: shop.id, shopName: shop.shopName, items: {} };
     (o.items || []).forEach((i) => { const p = prods.find((x) => x.id === i.pid); if (p) cart.items[p.id] = { name: p.name, price: p.price, unit: p.unit, qty: Math.min(i.qty, p.qty ?? i.qty) }; });
     save(); curShop = null;
-    if (!count()) throw { message: "Ab ye saamaan available nahi hai" };
+    if (!count()) throw { message: "These items are no longer available" };
     tab = "cart";
   },
   track(id) { openTrack(id); },
   async cancel(id) {
-    if (!confirm("Order cancel karna hai?")) return;
+    if (!confirm("Cancel this order?")) return;
     try { await updateDoc(doc(db, "orders", id), { status: "cancelled" }); }
-    catch (e) { throw e.code === "permission-denied" ? { message: "Dukaan ne order accept kar liya, ab cancel nahi ho sakta" } : e; }
+    catch (e) { throw e.code === "permission-denied" ? { message: "The shop has accepted the order, it can no longer be cancelled" } : e; }
   },
   inc(id) {
     if (curShop && cart.shopId && cart.shopId !== curShop.id && count()) {
-      if (!confirm("Cart mein dusri dukaan ka saamaan hai. Use hata kar yahan se shuru karein?")) return;
+      if (!confirm("Your cart has items from another shop. Clear it and start here?")) return;
       cart = { shopId: null, shopName: "", items: {} };
     }
     if (curShop && !count()) cart = { shopId: curShop.id, shopName: curShop.shopName, items: {} };
     const p0 = prods.find((x) => x.id === id), it = cart.items[id];
-    if (p0 && p0.qty != null && (it ? it.qty : 0) >= p0.qty) throw { message: "Itna stock nahi hai" };
+    if (p0 && p0.qty != null && (it ? it.qty : 0) >= p0.qty) throw { message: "Not enough stock" };
     if (it) it.qty++;
     else { const p = prods.find((x) => x.id === id); cart.items[id] = { name: p.name, price: p.price, unit: p.unit, qty: 1 }; }
     save();
@@ -336,13 +336,13 @@ document.addEventListener("click", async (e) => {
     const code = ($("#cpn").value || "").trim().toUpperCase(), m = $("#cpm");
     try {
       const sn = code ? await getDoc(doc(db, "coupons", code)) : null, c = sn && sn.exists() ? sn.data() : null;
-      if (!c || c.active === false || (c.expires && c.expires < new Date().toLocaleDateString("en-CA"))) throw { message: "Ye coupon sahi nahi hai ya khatam ho gaya" };
-      if (sub() < (+c.minOrder || 0)) throw { message: "Is coupon ke liye kam se kam ₹" + c.minOrder + " ka order chahiye" };
-      coupon = c; m.style.color = "#0c831f"; m.textContent = "Coupon laga: delivery charge mein " + (+c.off >= 999 ? "poori chhoot" : "₹" + c.off + " ki chhoot"); updateTotals();
+      if (!c || c.active === false || (c.expires && c.expires < new Date().toLocaleDateString("en-CA"))) throw { message: "This coupon is invalid or has expired" };
+      if (sub() < (+c.minOrder || 0)) throw { message: "Minimum order for this coupon is ₹" + c.minOrder };
+      coupon = c; m.style.color = "#0c831f"; m.textContent = "Coupon applied: " + (+c.off >= 999 ? "free delivery" : "₹" + c.off + " off the delivery charge"); updateTotals();
     } catch (err) { coupon = null; m.style.color = "#c62828"; m.textContent = err.message || err.code; updateTotals(); }
   } else if (e.target.id === "adrm") {
     const i = $("#adsel").value;
-    if (i === "" || !confirm("Ye saved pata hataana hai?")) return;
+    if (i === "" || !confirm("Remove this saved address?")) return;
     try { const ad = me.addresses.filter((_, k) => k !== +i); await updateDoc(doc(db, "users", uid), { addresses: ad }); me.addresses = ad; render(); } catch (err) { toast("Error: " + (err.code || err.message)); }
   }
 });
@@ -376,10 +376,10 @@ document.addEventListener("submit", async (e) => {
     cart = { shopId: null, shopName: "", items: {} }; save();
     coupon = null;
     if (f.saveAd && f.saveAd.checked && (me.addresses || []).length < 5 && f.address.value.trim()) {
-      try { const ad = [...(me.addresses || []), { label: (f.adLabel.value || "Pata").trim().slice(0, 20), text: f.address.value.trim(), lat: pick.lat, lng: pick.lng }]; await updateDoc(doc(db, "users", uid), { addresses: ad }); me.addresses = ad; } catch (e) {}
+      try { const ad = [...(me.addresses || []), { label: (f.adLabel.value || "Address").trim().slice(0, 20), text: f.address.value.trim(), lat: pick.lat, lng: pick.lng }]; await updateDoc(doc(db, "users", uid), { addresses: ad }); me.addresses = ad; } catch (e) {}
     }
     try { await setDoc(doc(db, "otps", ref.id), { code: String(1000 + Math.floor(Math.random() * 9000)), customerId: uid }); } catch (e) {}
-    tab = "orders"; toast("Order ho gaya!"); render();
+    tab = "orders"; toast("Order placed!"); render();
   } catch (err) { toast("Error: " + (err.code || err.message)); btn.disabled = false; }
 });
 </script>
