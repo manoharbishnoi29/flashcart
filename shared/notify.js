@@ -49,14 +49,14 @@ window.fcPing = ping;
 window.fcMuteToggle = () => {
   const m = !muted();
   try { localStorage.setItem("fc_mute", m ? "1" : "0"); } catch (e) {}
-  banner(T(m ? "Sound band kar diya" : "Sound chalu kar diya"), "");
+  banner(T(m ? "Sound turned off" : "Sound turned on"), "");
   if (!m) play("info");
 };
 
 function ask() {
   if (!("Notification" in window) || Notification.permission !== "default") return;
   const b = document.createElement("button");
-  b.textContent = "🔔 Notification chalu karo";
+  b.textContent = "🔔 Turn on notifications";
   b.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:150px;z-index:99;background:#fff;color:#14201a;border:0;border-radius:99px;padding:10px 18px;font:700 13px system-ui,sans-serif;box-shadow:0 4px 18px #0005";
   b.onclick = async () => { b.remove(); try { await Notification.requestPermission(); } catch (e) {} audio(); play("info"); };
   document.body.append(b);
@@ -81,29 +81,29 @@ export function initNotify({ role, uid }) {
   ask();
   if (role === "seller") {
     watch(O(where("shopId", "==", uid)), (t, d, p) => {
-      if (t === "added" && d.status === "placed") ping("Naya order aaya!", (d.customerName || "") + " • ₹" + d.itemsTotal, "order");
+      if (t === "added" && d.status === "placed") ping("New order received!", (d.customerName || "") + " • ₹" + d.itemsTotal, "order");
       else if (t === "modified" && p) {
-        if (d.status === "cancelled" && p.status === "placed" && Date.now() - selfCancel > 6000) ping("Customer ne order cancel kar diya", d.customerName || "", "alert");
-        else if (d.payStatus === "claimed" && p.payStatus !== "claimed") ping("Customer ne online payment kiya", (d.customerName || "") + " • ₹" + d.total, "info");
+        if (d.status === "cancelled" && p.status === "placed" && Date.now() - selfCancel > 6000) ping("Customer cancelled the order", d.customerName || "", "alert");
+        else if (d.payStatus === "claimed" && p.payStatus !== "claimed") ping("Customer paid online", (d.customerName || "") + " • ₹" + d.total, "info");
       }
     });
     let sp = 0;
     onSnapshot(O(where("shopId", "==", uid), where("status", "==", "placed")), (s) => { sp = s.size; }, () => {});
-    setInterval(() => { if (sp > 0) ping("Order accept karna baaki hai", sp + " order", "order"); }, 120000);
+    setInterval(() => { if (sp > 0) ping("Order waiting to be accepted", sp + " order", "order"); }, 120000);
   } else if (role === "customer") {
-    const CM = { accepted: ["Dukaan ne aapka order accept kar liya", "info"], ready: ["Aapka order pack ho gaya", "info"], picked: ["Delivery boy order le kar nikal gaya", "order"], delivered: ["Aapka order deliver ho gaya", "info"] };
+    const CM = { accepted: ["The shop accepted your order", "info"], ready: ["Your order is packed", "info"], picked: ["Delivery boy is on the way", "order"], delivered: ["Your order has been delivered", "info"] };
     watch(O(where("customerId", "==", uid)), (t, d, p) => {
       if (t !== "modified" || !p) return;
       if (d.status !== p.status && CM[d.status]) ping(CM[d.status][0], d.shopName || "", CM[d.status][1]);
-      if (d.payStatus !== p.payStatus && d.payStatus === "paid") ping("Payment mil gaya", "₹" + d.total, "info");
-      if (d.payStatus !== p.payStatus && d.payStatus === "failed") ping("Payment nahi mila, customer care se baat karo", d.shopName || "", "alert");
+      if (d.payStatus !== p.payStatus && d.payStatus === "paid") ping("Payment received", "₹" + d.total, "info");
+      if (d.payStatus !== p.payStatus && d.payStatus === "failed") ping("Payment not received, contact customer care", d.shopName || "", "alert");
     });
   } else if (role === "admin") {
-    watch(query(collection(db, "shops"), where("status", "==", "pending")), (t, d) => { if (t === "added") ping("Nayi dukaan approval ke liye aayi", d.shopName || "", "alert"); });
-    watch(query(collection(db, "salaryRequests"), where("status", "==", "pending")), (t, d) => { if (t === "added") ping("Salary ki request aayi", (d.name || "") + " • ₹" + d.amount, "alert"); });
-    watch(O(where("payStatus", "==", "claimed")), (t, d) => { if (t === "added") ping("Online payment verify karo", "₹" + d.total + " • UTR " + (d.utr || ""), "alert"); });
-    watch(O(where("status", "==", "placed")), (t, d) => { if (t === "added") ping("Naya order aaya!", (d.shopName || "") + " • ₹" + d.total, "info"); });
-    // watchdog: accept na hone par auto-cancel, aur rider na milne par alert
+    watch(query(collection(db, "shops"), where("status", "==", "pending")), (t, d) => { if (t === "added") ping("New shop awaiting approval", d.shopName || "", "alert"); });
+    watch(query(collection(db, "salaryRequests"), where("status", "==", "pending")), (t, d) => { if (t === "added") ping("Salary request received", (d.name || "") + " • ₹" + d.amount, "alert"); });
+    watch(O(where("payStatus", "==", "claimed")), (t, d) => { if (t === "added") ping("Verify online payment", "₹" + d.total + " • UTR " + (d.utr || ""), "alert"); });
+    watch(O(where("status", "==", "placed")), (t, d) => { if (t === "added") ping("New order received!", (d.shopName || "") + " • ₹" + d.total, "info"); });
+    // watchdog: auto-cancel orders the shop does not accept, and alert when no rider picks up
     const tms = (t) => (t && t.toMillis ? t.toMillis() : t ? +new Date(t) : 0);
     let placedL = [], readyL = [], ridersL = [], mins = 10; const warned = new Set();
     getDoc(doc(db, "settings", "config")).then((s) => { if (s.exists() && s.data().autoCancelMin != null) mins = +s.data().autoCancelMin; }).catch(() => {});
@@ -115,20 +115,20 @@ export function initNotify({ role, uid }) {
       for (const o of placedL) {
         const t = tms(o.createdAt); if (!t) continue;
         if (mins && now - t > mins * 60000 && ["none", "pending"].includes(o.payStatus || "none")) {
-          try { await updateDoc(doc(db, "orders", o.id), { status: "cancelled" }); ping("Dukaan ne order accept nahi kiya, order cancel ho gaya", o.shopName || "", "alert"); } catch (e) {}
-        } else if (now - t > 4 * 60000 && !warned.has("p" + o.id)) { warned.add("p" + o.id); ping("Dukaan order accept nahi kar rahi", (o.shopName || "") + " • " + Math.round((now - t) / 60000) + " min", "alert"); }
+          try { await updateDoc(doc(db, "orders", o.id), { status: "cancelled" }); ping("Shop did not accept, order cancelled", o.shopName || "", "alert"); } catch (e) {}
+        } else if (now - t > 4 * 60000 && !warned.has("p" + o.id)) { warned.add("p" + o.id); ping("Shop is not accepting the order", (o.shopName || "") + " • " + Math.round((now - t) / 60000) + " min", "alert"); }
       }
       const alive = ridersL.filter((r) => r.online !== false && now - tms(r.lastSeen) < 480000).length;
       for (const o of readyL) {
         const t = tms(o.readyAt) || tms(o.createdAt);
-        if (!o.deliveryId && now - t > 3 * 60000 && !warned.has("r" + o.id)) { warned.add("r" + o.id); ping(alive ? "Order ko koi delivery boy nahi utha raha" : "Koi delivery boy online nahi hai", (o.shopName || "") + " • " + Math.round((now - t) / 60000) + " min", "alert"); }
+        if (!o.deliveryId && now - t > 3 * 60000 && !warned.has("r" + o.id)) { warned.add("r" + o.id); ping(alive ? "No delivery boy is picking up the order" : "No delivery boy is online", (o.shopName || "") + " • " + Math.round((now - t) / 60000) + " min", "alert"); }
       }
     }, 60000);
     const k = "fc_exp_" + new Date().toISOString().slice(0, 10);
     let done = false; try { done = !!localStorage.getItem(k); } catch (e) {}
     if (!done) getDocs(query(collection(db, "shops"), where("status", "==", "approved"))).then((s) => {
       const n = s.docs.filter((x) => { const e = x.data().planEnds; return e && (e.toDate ? e.toDate() : new Date(e)) < Date.now() + 3 * 864e5; }).length;
-      if (n) { ping("Dukaanon ka plan khatam ho gaya ya hone wala hai", n + " dukaan", "alert"); try { localStorage.setItem(k, "1"); } catch (e) {} }
+      if (n) { ping("Shop plans have expired or are about to", n + " shops", "alert"); try { localStorage.setItem(k, "1"); } catch (e) {} }
     }).catch(() => {});
   }
 }
