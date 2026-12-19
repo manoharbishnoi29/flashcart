@@ -13,6 +13,6 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-// Login phone mein yaad rahe, jab tak user khud Logout na kare
+// Keep the login saved on this phone until the user logs out
 setPersistence(auth, browserLocalPersistence).catch(() => {});
 export const db = getFirestore(app);
