@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -49,9 +49,9 @@ nav button.on{color:var(--a)}
 <header><div class="brand"><img src="../shared/logo.png" alt="FlashCart" style="height:24px;display:block"><span id="hn" style="font-size:13px;font-weight:700;opacity:.9;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Delivery</span></div><button id="out">Logout</button></header>
 <main id="view"><p class="empty">Loading...</p></main>
 <nav id="nav">
-<button data-t="new"><i>&#128276;</i>Naye orders</button>
-<button data-t="mine"><i>&#128757;</i>Meri deliveries</button>
-<button data-t="done"><i>&#9989;</i>Ho gayi</button>
+<button data-t="new"><i>&#128276;</i>New orders</button>
+<button data-t="mine"><i>&#128757;</i>My deliveries</button>
+<button data-t="done"><i>&#9989;</i>Done</button>
 </nav>
 <div id="toast"></div>
 
@@ -70,9 +70,9 @@ const list = async (q) => (await getDocs(q)).docs.map((d) => ({ id: d.id, ...d.d
 const shopsMap = async () => Object.fromEntries((await list(collection(db, "shops"))).map((x) => [x.id, x]));
 const pickup = (s, o) => {
   const la = s?.lat ?? o.shopLat, ln = s?.lng ?? o.shopLng;
-  return `<div class="cash" style="background:#e8f0fd">&#127978; <b>Saamaan yahan se uthana hai:</b><br>${esc(o.shopName)}${s?.address ? "<br>" + esc(s.address) : ""}` +
-    (la != null ? `<div class="acts"><a class="alt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${la},${ln}">&#128506; Dukaan tak navigate karo</a></div>`
-      : `<br><b style="color:#c62828">Dukaan ki exact location set nahi hai. Upar wale pate se dhundo.</b>`) + `</div>`;
+  return `<div class="cash" style="background:#e8f0fd">&#127978; <b>Pick up from here:</b><br>${esc(o.shopName)}${s?.address ? "<br>" + esc(s.address) : ""}` +
+    (la != null ? `<div class="acts"><a class="alt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${la},${ln}">&#128506; Navigate to shop</a></div>`
+      : `<br><b style="color:#c62828">The shop's exact location is not set. Find it using the address above.</b>`) + `</div>`;
 };
 const O = (f, v) => query(collection(db, "orders"), where(f, "==", v));
 let uid, me, tab = "new";
@@ -85,7 +85,7 @@ function onPos(p) {
 }
 function gps() {
   if (!navigator.geolocation) return;
-  navigator.geolocation.watchPosition(onPos, () => toast("Location permission do, warna customer ko live location nahi dikhegi"), { enableHighAccuracy: true, maximumAge: 5000 });
+  navigator.geolocation.watchPosition(onPos, () => toast("Allow location permission, otherwise the customer cannot see your live location"), { enableHighAccuracy: true, maximumAge: 5000 });
   setInterval(() => {
     if (!last) return;
     active.forEach((id) => {
@@ -122,7 +122,7 @@ async function render() {
 }
 
 const items = (o) => (o.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ");
-const cash = (o) => o.payment === "upi" && ["claimed", "paid"].includes(o.payStatus) ? `<div class="cash" style="background:#e7f5ea">&#9989; <b>Online payment ho chuka hai${o.payStatus === "claimed" ? " (verify ho raha hai)" : ""}</b><br>Customer se paisa nahi lena.</div>` : `<div class="cash">Customer se lena hai: <b>&#8377;${esc(o.total)}</b><br>Dukaan ko dena hai: &#8377;${esc(o.itemsTotal)} &bull; Delivery charge: &#8377;${esc(o.deliveryCharge)}</div>`;
+const cash = (o) => o.payment === "upi" && ["claimed", "paid"].includes(o.payStatus) ? `<div class="cash" style="background:#e7f5ea">&#9989; <b>Online payment is already done${o.payStatus === "claimed" ? " (being verified)" : ""}</b><br>No need to collect money from the customer.</div>` : `<div class="cash">Collect from customer: <b>&#8377;${esc(o.total)}</b><br>Pay to shop: &#8377;${esc(o.itemsTotal)} &bull; Delivery charge: &#8377;${esc(o.deliveryCharge)}</div>`;
 
 let ready = [], riders = [], lastSig = "";
 const ms = (t) => (t && t.toMillis ? t.toMillis() : t ? +new Date(t) : 0);
@@ -132,7 +132,7 @@ const eligible = (o) => { const i = myIdx(); return i >= 0 && i <= Math.floor((D
 const notified = new Set();
 function tick() {
   const el = ready.filter(eligible);
-  el.forEach((o) => { if (!notified.has(o.id)) { notified.add(o.id); window.fcPing && window.fcPing("Naya order ready hai!", o.shopName + " → " + (o.area || o.address || ""), "order"); } });
+  el.forEach((o) => { if (!notified.has(o.id)) { notified.add(o.id); window.fcPing && window.fcPing("New order is ready!", o.shopName + " → " + (o.area || o.address || ""), "order"); } });
   const sig = el.map((o) => o.id).join() + "|" + myIdx() + "|" + ready.length + "|" + alive().length;
   if (sig !== lastSig) { lastSig = sig; if (tab === "new") render(); }
 }
@@ -152,23 +152,23 @@ const views = {
     const S = await shopsMap();
     const el = ready.filter(eligible), wait = ready.length - el.length, i = myIdx(), n = alive().length;
     const on = (riders.find((r) => r.id === uid) || {}).online !== false;
-    const head = `<h2>Naye orders</h2><div class="card"><div class="row"><div><b>Duty: ${on ? "ON" : "OFF"}</b><p>${on ? (i >= 0 ? "Aapka number: " + (i + 1) + " / " + n : "Connect ho raha hai...") : "Duty ON karoge tabhi naye order milenge"}</p></div>
-      <button class="tag" style="border:0;cursor:pointer;font:inherit;font-weight:700;padding:10px 14px" data-act="duty">${on ? "Duty OFF karo" : "Duty ON karo"}</button></div></div>`;
+    const head = `<h2>New orders</h2><div class="card"><div class="row"><div><b>Duty: ${on ? "ON" : "OFF"}</b><p>${on ? (i >= 0 ? "Your turn: " + (i + 1) + " / " + n : "Connecting...") : "You will get new orders only when Duty is ON"}</p></div>
+      <button class="tag" style="border:0;cursor:pointer;font:inherit;font-weight:700;padding:10px 14px" data-act="duty">${on ? "Go off duty" : "Go on duty"}</button></div></div>`;
     if (!on) return head;
-    return head + (wait > 0 ? `<p class="empty" style="padding:4px 0 14px">${wait} order abhi dusre delivery boy ke number par hai. Wo 45 second mein na lein to aapko dikhenge.</p>` : "") +
+    return head + (wait > 0 ? `<p class="empty" style="padding:4px 0 14px">${wait} order(s) are another delivery boy's turn right now. If not taken within 45 seconds, you will see them.</p>` : "") +
       (el.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag">Ready</span></div>${pickup(S[o.shopId], o)}
-        <p>&#128205; Deliver karna hai: ${esc(o.address)}${o.area ? " (" + esc(o.area) + ")" : ""}</p><p>${items(o)}</p>${cash(o)}${o.tip ? `<p>&#128176; Tip: &#8377;${esc(o.tip)} (customer alag se cash dega)</p>` : ""}
-        <div class="acts"><button data-act="pick" data-id="${o.id}">Saamaan uthaya</button></div></div>`).join("") || `<p class="empty">Abhi koi naya order nahi hai.</p>`);
+        <p>&#128205; Deliver to: ${esc(o.address)}${o.area ? " (" + esc(o.area) + ")" : ""}</p><p>${items(o)}</p>${cash(o)}${o.tip ? `<p>&#128176; Tip: &#8377;${esc(o.tip)} (customer will pay separately in cash)</p>` : ""}
+        <div class="acts"><button data-act="pick" data-id="${o.id}">Picked up items</button></div></div>`).join("") || `<p class="empty">No new orders right now.</p>`);
   },
 
   async mine() {
     const l = (await list(O("deliveryId", uid))).filter((o) => o.status === "picked");
-    return `<h2>Meri deliveries</h2>` +
-      (l.map((o) => `<div class="card"><div class="row"><b>${esc(o.customerName)}</b><span class="tag">Raste mein</span></div>
-        <p>&#128205; ${esc(o.address)}${o.area ? " (" + esc(o.area) + ")" : ""}</p><p>Dukaan: ${esc(o.shopName)} &bull; ${items(o)}</p>${cash(o)}${o.tip ? `<p>&#128176; Tip: &#8377;${esc(o.tip)} (customer alag se cash dega)</p>` : ""}
-        <div class="acts"><a class="alt" href="tel:${esc(o.customerPhone)}">&#128222; Call karo</a>
+    return `<h2>My deliveries</h2>` +
+      (l.map((o) => `<div class="card"><div class="row"><b>${esc(o.customerName)}</b><span class="tag">On the way</span></div>
+        <p>&#128205; ${esc(o.address)}${o.area ? " (" + esc(o.area) + ")" : ""}</p><p>Shop: ${esc(o.shopName)} &bull; ${items(o)}</p>${cash(o)}${o.tip ? `<p>&#128176; Tip: &#8377;${esc(o.tip)} (customer will pay separately in cash)</p>` : ""}
+        <div class="acts"><a class="alt" href="tel:${esc(o.customerPhone)}">&#128222; Call</a>
         <a class="alt" target="_blank" rel="noopener" href="${o.lat ? "https://www.google.com/maps/dir/?api=1&destination=" + o.lat + "," + o.lng : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(o.address)}">&#128506; Navigate</a></div>
-        <div class="acts"><button class="ok" data-act="deliver" data-id="${o.id}">Deliver ho gaya, paisa le liya</button></div></div>`).join("") || `<p class="empty">Abhi koi delivery chal nahi rahi.</p>`);
+        <div class="acts"><button class="ok" data-act="deliver" data-id="${o.id}">Delivered, payment collected</button></div></div>`).join("") || `<p class="empty">No deliveries in progress.</p>`);
   },
 
   async done() {
@@ -179,38 +179,38 @@ const views = {
     let dep = 0;
     try { dep = (await list(query(collection(db, "cashDeposits"), where("riderId", "==", uid)))).reduce((a, x) => a + (+x.amount || 0), 0); } catch (e) {}
     const cashDue = l.filter((o) => o.payment !== "upi").reduce((a, o) => a + (+o.total || 0), 0) - dep;
-    const cashBox = `<div class="card"><b>Admin ko jama karne wala cash: &#8377;${cashDue}</b><p>Customers se liya hua COD paisa. Admin jama kar lega to ye ghat jayega.</p></div>`;
+    const cashBox = `<div class="card"><b>Cash to deposit with the Admin: &#8377;${cashDue}</b><p>COD money collected from customers. This reduces once the Admin records your deposit.</p></div>`;
     let rq = { exists: () => false };
     try { rq = await getDoc(doc(db, "salaryRequests", uid + "_" + m)); } catch (e) {}
-    const ask = rq.exists() ? `<div class="card"><b>${rq.data().status === "paid" ? "&#9989; Is mahine ki salary mil chuki hai" : "&#8987; Salary request Admin ko bhej di gayi hai"}</b></div>`
-      : `<button class="ref" data-act="askSalary">&#128176; Is mahine ki salary maango</button>`;
-    return `<h2>Ho gayi deliveries</h2>${ask}${cashBox}<div class="stat"><div><b>${thisM}</b><span>Is mahine</span></div><div><b>${l.length}</b><span>Ab tak kul</span></div></div>` +
+    const ask = rq.exists() ? `<div class="card"><b>${rq.data().status === "paid" ? "&#9989; This month's salary has been received" : "&#8987; Salary request has been sent to the Admin"}</b></div>`
+      : `<button class="ref" data-act="askSalary">&#128176; Request this month's salary</button>`;
+    return `<h2>Completed deliveries</h2>${ask}${cashBox}<div class="stat"><div><b>${thisM}</b><span>This month</span></div><div><b>${l.length}</b><span>Total so far</span></div></div>` +
       (l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag delivered">Delivered</span></div>
-        <p>${esc(toDate(o.createdAt)?.toLocaleDateString("en-IN"))} &bull; ${esc(o.address)}</p></div>`).join("") || `<p class="empty">Abhi koi delivery poori nahi hui.</p>`);
+        <p>${esc(toDate(o.createdAt)?.toLocaleDateString("en-IN"))} &bull; ${esc(o.address)}</p></div>`).join("") || `<p class="empty">No completed deliveries yet.</p>`);
   }
 };
 
 const actions = {
   refresh() {},
   async askSalary() {
-    if (!confirm("Admin ko salary ki request bhejni hai?")) return;
+    if (!confirm("Send a salary request to the Admin?")) return;
     const m = new Date().toISOString().slice(0, 7);
     await setDoc(doc(db, "salaryRequests", uid + "_" + m), { uid, name: me.name, month: m, amount: +me.salary || 0, status: "pending", createdAt: serverTimestamp() });
   },
   async duty() { const on = (riders.find((r) => r.id === uid) || {}).online !== false; await updateDoc(doc(db, "riders", uid), { online: !on }); },
   async pick(id) {
     const o = ready.find((x) => x.id === id);
-    if (o && !eligible(o)) throw { message: "Abhi ye order dusre delivery boy ke number par hai" };
+    if (o && !eligible(o)) throw { message: "This order is currently another delivery boy's turn" };
     await updateDoc(doc(db, "orders", id), { deliveryId: uid, status: "picked", riderName: me.name });
     await updateDoc(doc(db, "riders", uid), { lastPickAt: serverTimestamp() }).catch(() => {});
     active.add(id); tab = "mine";
   },
   async deliver(id) {
-    if (!confirm("Customer se paisa le liya aur saamaan de diya?")) return;
-    const otp = (prompt("Customer se 4 ank ka OTP poochho aur likho") || "").trim();
-    if (!otp) throw { message: "OTP zaroori hai" };
+    if (!confirm("Collected payment and handed over the items?")) return;
+    const otp = (prompt("Ask the customer for the 4-digit OTP and enter it") || "").trim();
+    if (!otp) throw { message: "OTP is required" };
     try { await updateDoc(doc(db, "orders", id), { status: "delivered", deliveredAt: serverTimestamp(), otpTry: otp, ...(kmAcc.has(id) ? { riderKm: +kmAcc.get(id).toFixed(2) } : {}) }); }
-    catch (e) { throw e.code === "permission-denied" ? { message: "OTP galat hai, dobara try karo" } : e; }
+    catch (e) { throw e.code === "permission-denied" ? { message: "Wrong OTP, please try again" } : e; }
     active.delete(id);
   }
 };
@@ -219,8 +219,8 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]");
   if (!b) return;
   b.disabled = true;
-  try { await actions[b.dataset.act](b.dataset.id); if (b.dataset.act !== "refresh") toast("Ho gaya"); }
-  catch (err) { toast(err.code === "permission-denied" ? "Ye order kisi aur ne le liya" : "Error: " + (err.code || err.message)); }
+  try { await actions[b.dataset.act](b.dataset.id); if (b.dataset.act !== "refresh") toast("Done"); }
+  catch (err) { toast(err.code === "permission-denied" ? "Someone else already took this order" : "Error: " + (err.code || err.message)); }
   render();
 });
 </script>
