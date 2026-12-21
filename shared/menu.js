@@ -8,12 +8,12 @@ const fmt = (d) => (toD(d) ? toD(d).toLocaleDateString("en-IN") : "-");
 const list = async (q) => (await getDocs(q)).docs.map((d) => ({ id: d.id, ...d.data() }));
 const byNew = (a, b) => (toD(b.createdAt || b.paidAt) || 0) - (toD(a.createdAt || a.paidAt) || 0);
 const FIELDS = {
-  customer: [["user", "name", "Poora naam"], ["user", "phone", "Mobile number"], ["user", "address", "Ghar ka pata (optional)"]],
-  seller: [["user", "name", "Aapka naam"], ["user", "phone", "Mobile number"], ["shop", "shopName", "Dukaan ka naam"], ["shop", "address", "Dukaan ka pata"], ["shop", "upiId", "UPI ID (payout ke liye)"]],
-  delivery: [["user", "name", "Poora naam"], ["user", "phone", "Mobile number"], ["user", "upiId", "UPI ID (salary ke liye)"]],
-  admin: [["user", "name", "Poora naam"], ["user", "phone", "Mobile number"]]
+  customer: [["user", "name", "Full name"], ["user", "phone", "Mobile number"], ["user", "address", "Home address (optional)"]],
+  seller: [["user", "name", "Your name"], ["user", "phone", "Mobile number"], ["shop", "shopName", "Shop name"], ["shop", "address", "Shop address"], ["shop", "upiId", "UPI ID (for payouts)"]],
+  delivery: [["user", "name", "Full name"], ["user", "phone", "Mobile number"], ["user", "upiId", "UPI ID (for salary)"]],
+  admin: [["user", "name", "Full name"], ["user", "phone", "Mobile number"]]
 };
-const READ = { customer: [["email", "Email"]], seller: [["email", "Email"], ["category", "Dukaan ki category"]], delivery: [["email", "Email"], ["salary", "Mahine ki salary (₹)"]], admin: [["email", "Email"]] };
+const READ = { customer: [["email", "Email"]], seller: [["email", "Email"], ["category", "Shop category"]], delivery: [["email", "Email"], ["salary", "Monthly salary (₹)"]], admin: [["email", "Email"]] };
 let started = false;
 
 export function initMenu({ role, uid, onOrders }) {
@@ -55,11 +55,11 @@ export function initMenu({ role, uid, onOrders }) {
 <button class="i" data-m="p">👤 <span>Profile</span></button>
 <button class="i" data-m="o">📦 <span>Order history</span></button>
 <button class="i" data-m="y">💳 <span>Payment history</span></button>
-<button class="i" data-m="l">🌐 <span>Bhasha badlo</span></button>
-<button class="i" data-m="s">🔔 <span>Sound aur notification</span></button>
+<button class="i" data-m="l">🌐 <span>Change language</span></button>
+<button class="i" data-m="s">🔔 <span>Sound & notifications</span></button>
 <button class="i" data-m="t">📄 <span>Terms, Privacy & Policies</span></button>
-<button class="i" data-m="d">🗑️ <span>Account delete karo</span></button>
-<button class="i" data-m="x">🚪 <span>Logout</span></button></aside>`;
+<button class="i" data-m="d">🗑️ <span>Delete account</span></button>
+<button class="i" data-m="x">🚪 <span>Logout</span></button><p style="margin:auto 0 0;padding:14px 20px;color:#8a948e;font-size:12px">Version 2.1</p></aside>`;
   document.body.append(dr);
   const close = () => dr.classList.remove("o");
   btn.onclick = async () => {
@@ -74,7 +74,7 @@ export function initMenu({ role, uid, onOrders }) {
 
   function sheet(title) {
     const s = document.createElement("div"); s.id = "fcS";
-    s.innerHTML = `<div class="tp"><span>${title}</span><button type="button">Band karo</button></div><div class="bd"><p class="c">Loading...</p></div>`;
+    s.innerHTML = `<div class="tp"><span>${title}</span><button type="button">Close</button></div><div class="bd"><p class="c">Loading...</p></div>`;
     s.querySelector("button").onclick = () => s.remove();
     document.body.append(s);
     return s.querySelector(".bd");
@@ -82,31 +82,31 @@ export function initMenu({ role, uid, onOrders }) {
   const oneLine = (s) => esc(s);
 
   async function profile() {
-    const bd = sheet("Mera profile");
+    const bd = sheet("My profile");
     try {
       const u = (await getDoc(doc(db, "users", uid))).data() || {};
       const sh = role === "seller" ? (await getDoc(doc(db, "shops", uid))).data() || {} : {};
       const src = { user: u, shop: sh };
       const rd = READ[role].map(([k, l]) => `<label>${l}</label><input readonly value="${oneLine(k === "category" ? sh.category : k === "email" ? u.email || auth.currentUser.email : u[k])}">`).join("");
       const ed = FIELDS[role].map(([w, k, l]) => `<label>${l}</label><input data-w="${w}" data-k="${k}" value="${oneLine(src[w][k])}">`).join("");
-      bd.innerHTML = `<div class="c">${rd}${ed}<div class="ms" id="pm"></div><button class="sv" type="button">Save karo</button><button class="al" type="button">Password badlo (email par link aayega)</button></div>`;
+      bd.innerHTML = `<div class="c">${rd}${ed}<div class="ms" id="pm"></div><button class="sv" type="button">Save</button><button class="al" type="button">Change password (link sent by email)</button></div>`;
       const msg = bd.querySelector("#pm"), say = (t, ok) => { msg.style.color = ok ? "#0c831f" : "#c62828"; msg.textContent = t; };
       bd.querySelector(".sv").onclick = async () => {
         const data = { user: {}, shop: {} };
         bd.querySelectorAll("input[data-k]").forEach((i) => (data[i.dataset.w][i.dataset.k] = i.value.trim()));
         const upi = data.user.upiId ?? data.shop.upiId;
         try {
-          if (!data.user.name) throw { message: "Naam khaali nahi ho sakta" };
-          if (data.user.phone && !/^[6-9]\d{9}$/.test(data.user.phone)) throw { message: "10 digit ka sahi mobile number daalo" };
-          if (upi && !/^[\w.\-]{2,}@\w{2,}$/.test(upi)) throw { message: "UPI ID sahi nahi hai" };
-          if (role === "seller" && !data.shop.shopName) throw { message: "Dukaan ka naam khaali nahi ho sakta" };
+          if (!data.user.name) throw { message: "Name cannot be empty" };
+          if (data.user.phone && !/^[6-9]\d{9}$/.test(data.user.phone)) throw { message: "Enter a valid 10-digit mobile number" };
+          if (upi && !/^[\w.\-]{2,}@\w{2,}$/.test(upi)) throw { message: "Invalid UPI ID" };
+          if (role === "seller" && !data.shop.shopName) throw { message: "Shop name cannot be empty" };
           await updateDoc(doc(db, "users", uid), data.user);
           if (role === "seller") await updateDoc(doc(db, "shops", uid), data.shop);
-          say("Profile save ho gayi", true);
+          say("Profile saved", true);
         } catch (e) { say(e.message || e.code, false); }
       };
       bd.querySelector(".al").onclick = async () => {
-        try { await sendPasswordResetEmail(auth, auth.currentUser.email); say("Password badalne ka link email par bhej diya", true); }
+        try { await sendPasswordResetEmail(auth, auth.currentUser.email); say("Password reset link sent to your email", true); }
         catch (e) { say(e.code || e.message, false); }
       };
     } catch (e) { bd.innerHTML = `<p class="c">Error: ${esc(e.code || e.message)}</p>`; }
@@ -121,7 +121,7 @@ export function initMenu({ role, uid, onOrders }) {
     try {
       const f = { customer: "customerId", seller: "shopId", delivery: "deliveryId" }[role];
       const l = (await list(f ? query(collection(db, "orders"), where(f, "==", uid)) : collection(db, "orders"))).sort(byNew);
-      bd.innerHTML = l.length ? l.slice(0, 100).map(ocard).join("") : `<p class="c">Koi order nahi hai.</p>`;
+      bd.innerHTML = l.length ? l.slice(0, 100).map(ocard).join("") : `<p class="c">No orders found.</p>`;
     } catch (e) { bd.innerHTML = `<p class="c">Error: ${esc(e.code || e.message)}</p>`; }
   }
 
@@ -132,34 +132,34 @@ export function initMenu({ role, uid, onOrders }) {
       if (role === "customer") {
         const l = (await list(query(collection(db, "orders"), where("customerId", "==", uid)))).filter((o) => o.status !== "cancelled").sort(byNew);
         h = l.map((o) => {
-          const s = o.payment === "upi" ? (o.payStatus === "paid" ? "Online paid" : o.payStatus === "claimed" ? "Verify ho raha hai" : "Payment baaki hai") : o.status === "delivered" ? "Cash diya" : "Delivery par dena hai";
+          const s = o.payment === "upi" ? (o.payStatus === "paid" ? "Paid online" : o.payStatus === "claimed" ? "Being verified" : "Payment pending") : o.status === "delivered" ? "Cash paid" : "To pay on delivery";
           return `<div class="c"><div class="r"><b>₹${esc(o.total)}</b><span class="t">${s}</span></div><p>${esc(o.shopName)} • #${esc(o.id.slice(0, 6).toUpperCase())} • ${fmt(o.createdAt)} • ${o.payment === "upi" ? "UPI" : "COD"}${o.utr ? " • UTR " + esc(o.utr) : ""}</p></div>`;
         }).join("");
       } else if (role === "seller") {
         const [o, p] = await Promise.all([list(query(collection(db, "orders"), where("shopId", "==", uid))), list(query(collection(db, "payouts"), where("shopId", "==", uid)))]);
         const due = o.filter((x) => x.status === "delivered" && !x.settled).reduce((a, x) => a + (+x.itemsTotal || 0), 0);
-        h = `<div class="c"><div class="r"><b>Payout baaki</b><b>₹${due}</b></div></div>` + p.sort(byNew).map((x) => `<div class="c"><div class="r"><b>₹${esc(x.amount)}</b><span class="t">Payout mile</span></div><p>${fmt(x.createdAt)} • ${(x.orderIds || []).length} order</p></div>`).join("");
+        h = `<div class="c"><div class="r"><b>Payout due</b><b>₹${due}</b></div></div>` + p.sort(byNew).map((x) => `<div class="c"><div class="r"><b>₹${esc(x.amount)}</b><span class="t">Payout received</span></div><p>${fmt(x.createdAt)} • ${(x.orderIds || []).length} order</p></div>`).join("");
       } else {
         const sal = await list(role === "delivery" ? query(collection(db, "salaries"), where("uid", "==", uid)) : collection(db, "salaries"));
         const pay = role === "admin" ? await list(collection(db, "payouts")) : [];
-        const all = [...sal.map((x) => ({ d: x.paidAt, a: x.amount, n: (role === "admin" ? x.uid.slice(0, 6) + " • " : "") + x.month, t: role === "admin" ? "Salary diya" : "Salary mili" })), ...pay.map((x) => ({ d: x.createdAt, a: x.amount, n: x.shopId.slice(0, 6), t: "Payout mile" }))].sort((a, b) => (toD(b.d) || 0) - (toD(a.d) || 0));
+        const all = [...sal.map((x) => ({ d: x.paidAt, a: x.amount, n: (role === "admin" ? x.uid.slice(0, 6) + " • " : "") + x.month, t: role === "admin" ? "Salary paid" : "Salary received" })), ...pay.map((x) => ({ d: x.createdAt, a: x.amount, n: x.shopId.slice(0, 6), t: "Payout received" }))].sort((a, b) => (toD(b.d) || 0) - (toD(a.d) || 0));
         h = all.map((x) => `<div class="c"><div class="r"><b>₹${esc(x.a)}</b><span class="t">${x.t}</span></div><p>${esc(x.n)} • ${fmt(x.d)}</p></div>`).join("");
       }
-      bd.innerHTML = h || `<p class="c">Koi payment record nahi hai.</p>`;
+      bd.innerHTML = h || `<p class="c">No payment records.</p>`;
     } catch (e) { bd.innerHTML = `<p class="c">Error: ${esc(e.code || e.message)}</p>`; }
   }
 
   async function delAcc() {
-    if (role !== "customer") { alert("Is account ko delete karne ke liye Admin se sampark karo: officialmanoharbishnoi@gmail.com"); return; }
-    if (!confirm("Aapka account hamesha ke liye delete ho jayega. Pakka?")) return;
-    const pw = prompt("Confirm karne ke liye apna password likho");
+    if (role !== "customer") { alert("To delete this account, contact the Admin: officialmanoharbishnoi@gmail.com"); return; }
+    if (!confirm("Your account will be deleted permanently. Are you sure?")) return;
+    const pw = prompt("Enter your password to confirm");
     if (!pw) return;
     try {
       await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email, pw));
       await updateDoc(doc(db, "users", uid), { name: "Deleted user", phone: "", address: "", deleted: true });
       await deleteUser(auth.currentUser);
       location.href = "login.html";
-    } catch (e) { alert(["auth/wrong-password", "auth/invalid-credential"].includes(e.code) ? "Password galat hai" : "Delete nahi hua: " + (e.code || e.message)); }
+    } catch (e) { alert(["auth/wrong-password", "auth/invalid-credential"].includes(e.code) ? "Incorrect password" : "Could not delete: " + (e.code || e.message)); }
   }
   dr.querySelectorAll("[data-m]").forEach((b) => (b.onclick = async () => {
     const m = b.dataset.m; close();
