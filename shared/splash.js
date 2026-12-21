@@ -7,8 +7,8 @@
   } catch (e) {}
   if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   var base = document.currentScript.src.replace(/splash\.js.*$/, "");
-  var lang = "hn"; try { lang = localStorage.getItem("fc_lang") || "hn"; } catch (e) {}
-  var tag = { hn: "Aapke shehar ki dukaanein, ek app mein", hi: "आपके शहर की दुकानें, एक ऐप में", en: "Your city's shops, in one app", gu: "તમારા શહેરની દુકાનો, એક એપમાં", mw: "थारै शहर री दुकानां, एक ऐप में" }[lang] || "";
+  var lang = "en"; try { lang = localStorage.getItem("fc_lang") || "en"; } catch (e) {}
+  var tag = { hi: "आपके शहर की दुकानें, एक ऐप में", en: "Your city's shops, in one app", gu: "તમારા શહેરની દુકાનો, એક એપમાં", mw: "थारै शहर री दुकानां, एक ऐप में" }[lang] || "";
   var st = document.createElement("style");
   st.textContent = "#fcSp{position:fixed;inset:0;z-index:2147483647;background:#f70201;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;transition:opacity .45s ease}" +
     "#fcSp.out{opacity:0}" +
