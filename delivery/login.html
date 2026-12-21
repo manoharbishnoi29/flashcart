@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -17,19 +17,19 @@
 <body class="role-delivery">
 <div class="hero">
   <div class="brand"><img src="../shared/logo.png" alt="FlashCart" style="height:46px;display:block"></div>
-  <p>Order uthao, samay par pahunchao.</p>
+  <p>Pick up orders, deliver on time.</p>
 </div>
 <main class="sheet">
   <h1>Delivery partner login</h1>
-  <p class="sub">Aapka account Admin ne banaya hai. Wahi email aur password use karo.</p>
+  <p class="sub">Your account was created by Admin. Use the same email and password.</p>
   <div id="msg" class="msg" role="alert"></div>
   <form id="authForm" data-role="delivery" data-mode="login" data-next="home.html" autocomplete="on">
-    <div class="field"><label for="email">Email</label><input id="email" type="email" placeholder="aap@example.com" required autocomplete="email"></div>
+    <div class="field"><label for="email">Email</label><input id="email" type="email" placeholder="you@example.com" required autocomplete="email"></div>
     <div class="field"><label for="password">Password</label><div class="pw"><input id="password" type="password" placeholder="Password" required minlength="6" autocomplete="current-password"><button type="button">Show</button></div></div>
-    <button id="submitBtn" class="btn" type="submit">Login karo</button>
+    <button id="submitBtn" class="btn" type="submit">Log in</button>
   </form>
-  <p class="switch">Account chahiye? Admin se sampark karo.</p>
-  <p class="switch"><a href="../index.html">Doosra panel chuno</a></p>
+  <p class="switch">Need an account? Contact Admin.</p>
+  <p class="switch"><a href="../index.html">Choose another panel</a></p>
 </main>
 <script type="module" src="../shared/auth.js"></script>
 <script type="module" src="../shared/i18n.js"></script>
