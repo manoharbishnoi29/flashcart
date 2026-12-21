@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -17,23 +17,23 @@
 <body class="role-customer">
 <div class="hero">
   <div class="brand"><img src="../shared/logo.png" alt="FlashCart" style="height:46px;display:block"></div>
-  <p>Dukaan ka saamaan, minutes mein aapke darwaze par.</p>
+  <p>Shop items at your door in minutes.</p>
 </div>
 <main class="sheet">
-  <h1>Apna account banao</h1>
-  <p class="sub">Apne shehar ki dukaanon se order karna shuru karo.</p>
+  <h1>Create your account</h1>
+  <p class="sub">Start ordering from shops in your city.</p>
   <div id="msg" class="msg" role="alert"></div>
   <form id="authForm" data-role="customer" data-mode="signup" data-next="home.html" autocomplete="on">
-    <div class="field"><label for="name">Poora naam</label><input id="name" type="text" placeholder="Aapka naam" required autocomplete="name"></div>
+    <div class="field"><label for="name">Full name</label><input id="name" type="text" placeholder="Your name" required autocomplete="name"></div>
     <div class="field"><label for="phone">Mobile number</label><input id="phone" type="tel" placeholder="10 digit number" required inputmode="numeric" maxlength="10" autocomplete="tel"></div>
-    <div class="field"><label for="email">Email</label><input id="email" type="email" placeholder="aap@example.com" required autocomplete="email"></div>
-    <div class="field"><label for="password">Password</label><div class="pw"><input id="password" type="password" placeholder="Kam se kam 6 akshar" required minlength="6" autocomplete="new-password"><button type="button">Show</button></div></div>
-    <div class="field"><label for="confirm">Password dobara</label><div class="pw"><input id="confirm" type="password" placeholder="Same password" required minlength="6" autocomplete="new-password"><button type="button">Show</button></div></div>
-    <label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;margin:6px 0 12px"><input type="checkbox" required style="width:20px;height:20px;flex:none;margin-top:1px"><span>Main <a href="../legal.html" target="_blank" style="color:var(--accent);font-weight:700">Terms aur Privacy Policy</a> padh li hai aur manta hoon. Meri location aur jankari order ke liye use hogi.</span></label>
-    <button id="submitBtn" class="btn" type="submit">Account banao</button>
+    <div class="field"><label for="email">Email</label><input id="email" type="email" placeholder="you@example.com" required autocomplete="email"></div>
+    <div class="field"><label for="password">Password</label><div class="pw"><input id="password" type="password" placeholder="At least 6 characters" required minlength="6" autocomplete="new-password"><button type="button">Show</button></div></div>
+    <div class="field"><label for="confirm">Confirm password</label><div class="pw"><input id="confirm" type="password" placeholder="Same password" required minlength="6" autocomplete="new-password"><button type="button">Show</button></div></div>
+    <label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;margin:6px 0 12px"><input type="checkbox" required style="width:20px;height:20px;flex:none;margin-top:1px"><span>I have read and agree to the <a href="../legal.html" target="_blank" style="color:var(--accent);font-weight:700">Terms and Privacy Policy</a>. My location and information will be used for my orders.</span></label>
+    <button id="submitBtn" class="btn" type="submit">Create account</button>
   </form>
-  <p class="switch">Pehle se account hai? <a href="login.html">Login karo</a></p>
-  <p class="switch"><a href="../index.html">Doosra panel chuno</a></p>
+  <p class="switch">Already have an account? <a href="login.html">Log in</a></p>
+  <p class="switch"><a href="../index.html">Choose another panel</a></p>
 </main>
 <script type="module" src="../shared/auth.js"></script>
 <script type="module" src="../shared/i18n.js"></script>
