@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bill | FlashCart</title>
 <style>body{font-family:system-ui,sans-serif;max-width:480px;margin:0 auto;padding:16px;color:#14201a;line-height:1.5}h1{font-size:20px;margin-bottom:2px}table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}td,th{padding:7px 0;text-align:left;border-bottom:1px dashed #ccc}td:last-child,th:last-child{text-align:right}.t td{font-weight:800;font-size:16px;border:0}.m{color:#5d6a63;font-size:13px}button{margin-top:16px;width:100%;padding:13px;border:0;border-radius:12px;background:#0c831f;color:#fff;font:700 15px system-ui,sans-serif}@media print{button{display:none}}</style></head>
 <body><p class="m" id="m">Loading...</p><div id="b"></div>
@@ -11,19 +11,19 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const id = new URLSearchParams(location.search).get("id");
 onAuthStateChanged(auth, async (u) => {
   const m = document.getElementById("m");
-  if (!u) { m.textContent = "Pehle login karo, phir bill dekho."; return; }
+  if (!u) { m.textContent = "Please log in first, then view the bill."; return; }
   try {
     const o = (await getDoc(doc(db, "orders", id))).data();
-    if (!o) { m.textContent = "Bill nahi mila."; return; }
+    if (!o) { m.textContent = "Bill not found."; return; }
     const d = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate().toLocaleString("en-IN") : "";
     m.remove();
     document.getElementById("b").innerHTML = `<h1>FlashCart</h1><p class="m">Order #${esc(id.slice(0, 6).toUpperCase())} &bull; ${esc(d)}</p>
       <p><b>${esc(o.shopName)}</b><br><span class="m">Customer: ${esc(o.customerName)} &bull; ${esc(o.customerPhone)}<br>${esc(o.address)}</span></p>
-      <table><tr><th>Saamaan</th><th>Qty</th><th>Rakam</th></tr>${(o.items || []).map((i) => `<tr><td>${esc(i.name)}</td><td>${esc(i.qty)}</td><td>&#8377;${esc(i.price * i.qty)}</td></tr>`).join("")}
-      <tr><td colspan="2">Saamaan ka total</td><td>&#8377;${esc(o.itemsTotal)}</td></tr><tr><td colspan="2">Delivery charge</td><td>&#8377;${esc(o.deliveryCharge)}</td></tr>
-      <tr class="t"><td colspan="2">Kul</td><td>&#8377;${esc(o.total)}</td></tr></table>
-      <p class="m">Payment: ${o.payment === "upi" ? "Online (UPI)" : "Cash on delivery"}<br>GST invoice ke liye dukaandar se sampark karo. Ye bill sirf jankari ke liye hai.</p>
-      <button onclick="window.print()">Print / PDF save karo</button>`;
-  } catch (e) { m.textContent = "Bill nahi khul paya (" + (e.code || e.message) + ")"; }
+      <table><tr><th>Items</th><th>Qty</th><th>Amount</th></tr>${(o.items || []).map((i) => `<tr><td>${esc(i.name)}</td><td>${esc(i.qty)}</td><td>&#8377;${esc(i.price * i.qty)}</td></tr>`).join("")}
+      <tr><td colspan="2">Items total</td><td>&#8377;${esc(o.itemsTotal)}</td></tr><tr><td colspan="2">Delivery charge</td><td>&#8377;${esc(o.deliveryCharge)}</td></tr>
+      <tr class="t"><td colspan="2">Total</td><td>&#8377;${esc(o.total)}</td></tr></table>
+      <p class="m">Payment: ${o.payment === "upi" ? "Online (UPI)" : "Cash on delivery"}<br>For a GST invoice, contact the shopkeeper. This bill is for information only.</p>
+      <button onclick="window.print()">Print / Save as PDF</button>`;
+  } catch (e) { m.textContent = "Could not open the bill (" + (e.code || e.message) + ")"; }
 });
 </script></body></html>
