@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -28,59 +28,59 @@
 <body class="role-seller">
 <div class="hero">
   <div class="brand"><img src="../shared/logo.png" alt="FlashCart" style="height:46px;display:block"></div>
-  <p>Apni dukaan online lao, delivery hum sambhalenge.</p>
+  <p>Take your shop online, we handle delivery.</p>
 </div>
 <main class="sheet">
-  <h1>Dukaan register karo</h1>
-  <p class="sub">Details bharo. Admin approve karega, phir aap login kar sakte ho.</p>
+  <h1>Register your shop</h1>
+  <p class="sub">Fill in your details. The Admin will approve, then you can log in.</p>
   <div id="msg" class="msg" role="alert"></div>
   <form id="authForm" data-role="seller" data-mode="signup" data-next="dashboard.html" autocomplete="on">
-    <div class="field"><label for="shopName">Dukaan ka naam</label><input id="shopName" type="text" placeholder="Jaise: Sharma Kirana Store" required ></div>
-    <div class="field"><label for="category">Dukaan ki category</label><select id="category" required><option value="">Category chuno</option><option value="Kirana / Grocery">Kirana / Grocery</option><option value="Fruits &amp; Vegetables">Fruits &amp; Vegetables</option><option value="Dairy &amp; Bakery">Dairy &amp; Bakery</option><option value="Medical / Pharmacy">Medical / Pharmacy</option><option value="Meat &amp; Fish">Meat &amp; Fish</option><option value="Stationery">Stationery</option><option value="Electronics">Electronics</option><option value="Other">Other</option></select></div>
-    <div class="field"><label for="address">Dukaan ka pata</label><textarea id="address" placeholder="Dukaan number, gali, area, shehar, pincode" required></textarea></div>
-    <div class="field"><label for="name">Poora naam</label><input id="name" type="text" placeholder="Aapka naam" required autocomplete="name"></div>
+    <div class="field"><label for="shopName">Shop name</label><input id="shopName" type="text" placeholder="e.g. Sharma Kirana Store" required ></div>
+    <div class="field"><label for="category">Shop category</label><select id="category" required><option value="">Choose category</option><option value="Kirana / Grocery">Kirana / Grocery</option><option value="Fruits &amp; Vegetables">Fruits &amp; Vegetables</option><option value="Dairy &amp; Bakery">Dairy &amp; Bakery</option><option value="Medical / Pharmacy">Medical / Pharmacy</option><option value="Meat &amp; Fish">Meat &amp; Fish</option><option value="Stationery">Stationery</option><option value="Electronics">Electronics</option><option value="Other">Other</option></select></div>
+    <div class="field"><label for="address">Shop address</label><textarea id="address" placeholder="Shop no., street, area, city, pincode" required></textarea></div>
+    <div class="field"><label for="name">Full name</label><input id="name" type="text" placeholder="Your name" required autocomplete="name"></div>
     <div class="field"><label for="phone">Mobile number</label><input id="phone" type="tel" placeholder="10 digit number" required inputmode="numeric" maxlength="10" autocomplete="tel"></div>
-    <div class="field"><label for="email">Email</label><input id="email" type="email" placeholder="aap@example.com" required autocomplete="email"></div>
-    <div class="field"><label for="password">Password</label><div class="pw"><input id="password" type="password" placeholder="Kam se kam 6 akshar" required minlength="6" autocomplete="new-password"><button type="button">Show</button></div></div>
-    <div class="field"><label for="confirm">Password dobara</label><div class="pw"><input id="confirm" type="password" placeholder="Same password" required minlength="6" autocomplete="new-password"><button type="button">Show</button></div></div>
+    <div class="field"><label for="email">Email</label><input id="email" type="email" placeholder="you@example.com" required autocomplete="email"></div>
+    <div class="field"><label for="password">Password</label><div class="pw"><input id="password" type="password" placeholder="At least 6 characters" required minlength="6" autocomplete="new-password"><button type="button">Show</button></div></div>
+    <div class="field"><label for="confirm">Confirm password</label><div class="pw"><input id="confirm" type="password" placeholder="Same password" required minlength="6" autocomplete="new-password"><button type="button">Show</button></div></div>
     <div class="dsec"><div class="dh">Documents <span class="pill">optional</span></div>
-      <p class="dsub" id="docHint">Pehle dukaan ki category chuno. Uske hisaab se zaroori documents yahan dikhenge. Abhi na ho to baad mein bhi de sakte ho.</p></div>
+      <p class="dsub" id="docHint">First choose your shop category. The relevant documents will appear here. If you don't have them now, you can add them later.</p></div>
     <div id="cardDrug" class="dc" hidden>
-      <div class="dt"><i>&#128138;</i><div><b>Drug License <span class="pill">optional</span></b><small>Medical / dawai ki dukaan ke liye</small></div></div>
+      <div class="dt"><i>&#128138;</i><div><b>Drug License <span class="pill">optional</span></b><small>For medical / pharmacy shops</small></div></div>
       <input id="numDrug" type="text" placeholder="Drug licence number" autocomplete="off">
-      <label class="up" for="docDrug"><span id="nmDrug">Photo / certificate upload karo</span></label>
+      <label class="up" for="docDrug"><span id="nmDrug">Upload photo / certificate</span></label>
       <input id="docDrug" type="file" accept="image/*" hidden>
     </div>
     <div id="cardFssai" class="dc" hidden>
-      <div class="dt"><i>&#127869;&#65039;</i><div><b>FSSAI License <span class="pill">optional</span></b><small>Khane-peene ke saamaan ke liye</small></div></div>
+      <div class="dt"><i>&#127869;&#65039;</i><div><b>FSSAI License <span class="pill">optional</span></b><small>For food and grocery items</small></div></div>
       <input id="numFssai" type="text" placeholder="FSSAI licence number" autocomplete="off">
-      <label class="up" for="docFssai"><span id="nmFssai">Photo / certificate upload karo</span></label>
+      <label class="up" for="docFssai"><span id="nmFssai">Upload photo / certificate</span></label>
       <input id="docFssai" type="file" accept="image/*" hidden>
     </div>
     <div id="cardGst" class="dc" hidden>
-      <div class="dt"><i>&#129534;</i><div><b>GST Number <span class="pill">optional</span></b><small>Agar aapke paas GST registration hai</small></div></div>
-      <input id="numGst" type="text" placeholder="15 akshar ka GSTIN" autocomplete="off">
-      <label class="up" for="docGst"><span id="nmGst">Photo / certificate upload karo</span></label>
+      <div class="dt"><i>&#129534;</i><div><b>GST Number <span class="pill">optional</span></b><small>If you have a GST registration</small></div></div>
+      <input id="numGst" type="text" placeholder="15-character GSTIN" autocomplete="off">
+      <label class="up" for="docGst"><span id="nmGst">Upload photo / certificate</span></label>
       <input id="docGst" type="file" accept="image/*" hidden>
     </div>
     <div id="cardTrade" class="dc" hidden>
-      <div class="dt"><i>&#127978;</i><div><b>Shop / Trade License <span class="pill">optional</span></b><small>Aapki dukaan se jude licence ke liye</small></div></div>
+      <div class="dt"><i>&#127978;</i><div><b>Shop / Trade License <span class="pill">optional</span></b><small>For licences related to your shop</small></div></div>
       <input id="numTrade" type="text" placeholder="Licence number" autocomplete="off">
-      <label class="up" for="docTrade"><span id="nmTrade">Photo / certificate upload karo</span></label>
+      <label class="up" for="docTrade"><span id="nmTrade">Upload photo / certificate</span></label>
       <input id="docTrade" type="file" accept="image/*" hidden>
     </div>
-    <label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;margin:6px 0 12px"><input type="checkbox" required style="width:20px;height:20px;flex:none;margin-top:1px"><span>Main <a href="../legal.html" target="_blank" style="color:var(--accent);font-weight:700">Terms aur Privacy Policy</a> padh li hai aur manta hoon. Meri location aur jankari order ke liye use hogi.</span></label>
-    <button id="submitBtn" class="btn" type="submit">Register karo</button>
+    <label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;margin:6px 0 12px"><input type="checkbox" required style="width:20px;height:20px;flex:none;margin-top:1px"><span>I have read and agree to the <a href="../legal.html" target="_blank" style="color:var(--accent);font-weight:700">Terms and Privacy Policy</a>. My location and information will be used for my orders.</span></label>
+    <button id="submitBtn" class="btn" type="submit">Register</button>
   </form>
-  <div class="note">Dukaan ki monthly ya yearly fee Admin batayega. Product ki poori bikri ka paisa aapka hai.</div>
-  <p class="switch">Pehle se registered? <a href="login.html">Login karo</a></p>
-  <p class="switch"><a href="../index.html">Doosra panel chuno</a></p>
+  <div class="note">The Admin will tell you the monthly or yearly shop fee. You keep the full sales amount of your products.</div>
+  <p class="switch">Already registered? <a href="login.html">Log in</a></p>
+  <p class="switch"><a href="../index.html">Choose another panel</a></p>
 </main>
 <script>
 const G={Drug:["Medical / Pharmacy"],Fssai:["Kirana / Grocery","Fruits & Vegetables","Dairy & Bakery","Meat & Fish"],Trade:["Stationery","Electronics","Other"],Gst:null};
 function syncDocs(){const c=document.getElementById("category").value;for(const k in G){document.getElementById("card"+k).hidden=G[k]?!G[k].includes(c):!c;}document.getElementById("docHint").hidden=!!c;}
 document.getElementById("category").addEventListener("change",syncDocs);
-["Drug","Fssai","Gst","Trade"].forEach(k=>document.getElementById("doc"+k).addEventListener("change",e=>{const f=e.target.files[0];document.getElementById("nm"+k).textContent=f?"\u2713 "+f.name:"Photo / certificate upload karo";}));
+["Drug","Fssai","Gst","Trade"].forEach(k=>document.getElementById("doc"+k).addEventListener("change",e=>{const f=e.target.files[0];document.getElementById("nm"+k).textContent=f?"\u2713 "+f.name:"Upload photo / certificate";}));
 syncDocs();
 </script>
 <script type="module" src="../shared/auth.js"></script>
