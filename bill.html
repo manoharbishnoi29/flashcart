@@ -1,5 +1,9 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://unpkg.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://api.emailjs.com https://www.gstatic.com; frame-src https://*.firebaseapp.com https://apis.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bill | FlashCart</title>
 <style>body{font-family:system-ui,sans-serif;max-width:480px;margin:0 auto;padding:16px;color:#14201a;line-height:1.5}h1{font-size:20px;margin-bottom:2px}table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}td,th{padding:7px 0;text-align:left;border-bottom:1px dashed #ccc}td:last-child,th:last-child{text-align:right}.t td{font-weight:800;font-size:16px;border:0}.m{color:#5d6a63;font-size:13px}button{margin-top:16px;width:100%;padding:13px;border:0;border-radius:12px;background:#0c831f;color:#fff;font:700 15px system-ui,sans-serif}@media print{button{display:none}}</style></head>
 <body><p class="m" id="m">Loading...</p><div id="b"></div>
@@ -23,7 +27,8 @@ onAuthStateChanged(auth, async (u) => {
       <tr><td colspan="2">Items total</td><td>&#8377;${esc(o.itemsTotal)}</td></tr><tr><td colspan="2">Delivery charge</td><td>&#8377;${esc(o.deliveryCharge)}</td></tr>
       <tr class="t"><td colspan="2">Total</td><td>&#8377;${esc(o.total)}</td></tr></table>
       <p class="m">Payment: ${o.payment === "upi" ? "Online (UPI)" : "Cash on delivery"}<br>For a GST invoice, contact the shopkeeper. This bill is for information only.</p>
-      <button onclick="window.print()">Print / Save as PDF</button>`;
+      <button id="pr">Print / Save as PDF</button>`;
+    document.getElementById("pr").addEventListener("click", () => window.print());
   } catch (e) { m.textContent = "Could not open the bill (" + (e.code || e.message) + ")"; }
 });
 </script></body></html>
