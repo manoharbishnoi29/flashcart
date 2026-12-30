@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://unpkg.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://api.emailjs.com https://www.gstatic.com; frame-src https://*.firebaseapp.com https://apis.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex,nofollow">
+
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1c6ee8">
 <title>Delivery | FlashCart</title>
@@ -69,9 +73,9 @@ const toDate = (d) => (d ? (d.toDate ? d.toDate() : new Date(d)) : null);
 const list = async (q) => (await getDocs(q)).docs.map((d) => ({ id: d.id, ...d.data() }));
 const shopsMap = async () => Object.fromEntries((await list(collection(db, "shops"))).map((x) => [x.id, x]));
 const pickup = (s, o) => {
-  const la = s?.lat ?? o.shopLat, ln = s?.lng ?? o.shopLng;
+  const la = Number(s?.lat ?? o.shopLat), ln = Number(s?.lng ?? o.shopLng), okLoc = (s?.lat ?? o.shopLat) != null && isFinite(la) && isFinite(ln);
   return `<div class="cash" style="background:#e8f0fd">&#127978; <b>Pick up from here:</b><br>${esc(o.shopName)}${s?.address ? "<br>" + esc(s.address) : ""}` +
-    (la != null ? `<div class="acts"><a class="alt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${la},${ln}">&#128506; Navigate to shop</a></div>`
+    (okLoc ? `<div class="acts"><a class="alt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${la},${ln}">&#128506; Navigate to shop</a></div>`
       : `<br><b style="color:#c62828">The shop's exact location is not set. Find it using the address above.</b>`) + `</div>`;
 };
 const O = (f, v) => query(collection(db, "orders"), where(f, "==", v));
@@ -167,7 +171,7 @@ const views = {
       (l.map((o) => `<div class="card"><div class="row"><b>${esc(o.customerName)}</b><span class="tag">On the way</span></div>
         <p>&#128205; ${esc(o.address)}${o.area ? " (" + esc(o.area) + ")" : ""}</p><p>Shop: ${esc(o.shopName)} &bull; ${items(o)}</p>${cash(o)}${o.tip ? `<p>&#128176; Tip: &#8377;${esc(o.tip)} (customer will pay separately in cash)</p>` : ""}
         <div class="acts"><a class="alt" href="tel:${esc(o.customerPhone)}">&#128222; Call</a>
-        <a class="alt" target="_blank" rel="noopener" href="${o.lat ? "https://www.google.com/maps/dir/?api=1&destination=" + o.lat + "," + o.lng : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(o.address)}">&#128506; Navigate</a></div>
+        <a class="alt" target="_blank" rel="noopener" href="${o.lat != null && isFinite(+o.lat) && isFinite(+o.lng) ? "https://www.google.com/maps/dir/?api=1&destination=" + (+o.lat) + "," + (+o.lng) : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(o.address)}">&#128506; Navigate</a></div>
         <div class="acts"><button class="ok" data-act="deliver" data-id="${o.id}">Delivered, payment collected</button></div></div>`).join("") || `<p class="empty">No deliveries in progress.</p>`);
   },
 
@@ -207,7 +211,7 @@ const actions = {
   },
   async deliver(id) {
     if (!confirm("Collected payment and handed over the items?")) return;
-    const otp = (prompt("Ask the customer for the 4-digit OTP and enter it") || "").trim();
+    const otp = (prompt("Ask the customer for the 6-digit OTP and enter it") || "").trim();
     if (!otp) throw { message: "OTP is required" };
     try { await updateDoc(doc(db, "orders", id), { status: "delivered", deliveredAt: serverTimestamp(), otpTry: otp, ...(kmAcc.has(id) ? { riderKm: +kmAcc.get(id).toFixed(2) } : {}) }); }
     catch (e) { throw e.code === "permission-denied" ? { message: "Wrong OTP, please try again" } : e; }
