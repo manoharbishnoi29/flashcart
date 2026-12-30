@@ -72,7 +72,7 @@ function watch(q, fn) {
     });
     first = false;
     window.dispatchEvent(new Event("fc:orders"));
-  }, (e) => console.warn("notify", e.code));
+  }, () => {});
 }
 const O = (...w) => query(collection(db, "orders"), ...w);
 
