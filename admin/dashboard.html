@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://unpkg.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://api.emailjs.com https://www.gstatic.com; frame-src https://*.firebaseapp.com https://apis.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex,nofollow">
+
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f2937">
 <title>Admin | FlashCart</title>
@@ -73,6 +77,7 @@ import { collection, getDocs, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc,
 
 import { openTrack } from "../shared/track.js";
 import { compressImage } from "../shared/img.js";
+import { parseDob } from "../shared/age.js";
 import { initMenu } from "../shared/menu.js";
 import { initNotify } from "../shared/notify.js";
 const $ = (s) => document.querySelector(s);
@@ -202,9 +207,10 @@ const views = {
       <div class="f"><label>Name</label><input name="name" required></div>
       <div class="f"><label>Mobile</label><input name="phone" inputmode="numeric" maxlength="10" required></div>
       <div class="f"><label>Email (for login)</label><input name="email" type="email" required></div>
-      <div class="f"><label>Password (at least 6 characters)</label><input name="password" minlength="6" required></div>
+      <div class="f"><label>Password (at least 6 characters)</label><input name="password" minlength="8" required></div>
       <div class="f"><label>Monthly salary (&#8377;)</label><input name="salary" type="number" min="0" required></div>
       <div class="f"><label>Delivery boy's UPI ID (to send salary, optional)</label><input name="upiId"></div>
+      <div class="f"><label>Date of birth (must be 18 or older)</label><input name="dob" type="date" required></div>
       <div class="sec">Required documents</div>
       <div class="f"><label>Driving license number</label><input name="licenseNo" required></div>
       <div class="f"><label>License photo</label><input name="licensePhoto" type="file" accept="image/*" required></div>
@@ -226,7 +232,8 @@ const views = {
   },
 
   async settings() {
-    const [cfgSnap, areas, cps] = await Promise.all([getDoc(doc(db, "settings", "config")), get("areas"), get("coupons")]);
+    const [cfgSnap, areas, cps, emSnap] = await Promise.all([getDoc(doc(db, "settings", "config")), get("areas"), get("coupons"), getDoc(doc(db, "settings", "email"))]);
+    const E = emSnap.exists() ? emSnap.data() : {};
     const c = cfgSnap.exists() ? cfgSnap.data() : {};
     return `<h2>Settings</h2>
     <div class="card"><form data-form="cfg">
@@ -239,9 +246,9 @@ const views = {
       <div class="f"><label>Your UPI ID (customers will pay here)</label><input name="upiId" value="${esc(c.upiId ?? "")}" placeholder="name@upi"></div>
       <div class="f"><label>Name shown on UPI</label><input name="payeeName" value="${esc(c.payeeName ?? "FlashCart")}"></div>
       <div class="sec">Approval email to shopkeeper (EmailJS)</div>
-      <div class="f"><label>EmailJS Service ID</label><input name="emailService" value="${esc(c.emailService ?? "")}"></div>
-      <div class="f"><label>EmailJS Template ID</label><input name="emailTemplate" value="${esc(c.emailTemplate ?? "")}"></div>
-      <div class="f"><label>EmailJS Public Key</label><input name="emailKey" value="${esc(c.emailKey ?? "")}"></div>
+      <div class="f"><label>EmailJS Service ID</label><input name="emailService" value="${esc(E.service ?? "")}"></div>
+      <div class="f"><label>EmailJS Template ID</label><input name="emailTemplate" value="${esc(E.template ?? "")}"></div>
+      <div class="f"><label>EmailJS Public Key</label><input name="emailKey" value="${esc(E.key ?? "")}"></div>
       <div class="f"><label>Shop monthly fee (&#8377;)</label><input name="monthlyFee" type="number" min="0" value="${esc(c.monthlyFee ?? "")}" required></div>
       <div class="f"><label>Shop yearly fee (&#8377;)</label><input name="yearlyFee" type="number" min="0" value="${esc(c.yearlyFee ?? "")}" required></div>
       <button class="b">Save</button></form></div>
@@ -263,14 +270,14 @@ const views = {
 const days = (n) => 864e5 * n;
 async function notifySeller(id, shopName) {
   const u = (await getDoc(doc(db, "users", id))).data() || {};
-  const cs = await getDoc(doc(db, "settings", "config")), c = cs.exists() ? cs.data() : {};
+  const es = await getDoc(doc(db, "settings", "email")), ec = es.exists() ? es.data() : {};
   const url = new URL("../seller/login.html", location.href).href;
   const text = `Hello ${u.name || ""}, your shop "${shopName}" has been approved by the Admin on FlashCart. You can now log in with your email and password: ${url}`;
   let mail = "Email: EmailJS is not set in Settings yet";
-  if (c.emailService && c.emailTemplate && c.emailKey && u.email) {
+  if (ec.service && ec.template && ec.key && u.email) {
     try {
       const r = await fetch("https://api.emailjs.com/api/v1.0/email/send", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ service_id: c.emailService, template_id: c.emailTemplate, user_id: c.emailKey, template_params: { to_email: u.email, to_name: u.name || "", shop_name: shopName, login_url: url, message: text } }) });
+        body: JSON.stringify({ service_id: ec.service, template_id: ec.template, user_id: ec.key, template_params: { to_email: u.email, to_name: u.name || "", shop_name: shopName, login_url: url, message: text } }) });
       mail = r.ok ? "Email sent: " + u.email : "Email failed: " + (await r.text()).slice(0, 80);
     } catch (e) { mail = "Email failed (internet or EmailJS problem)"; }
   }
@@ -375,12 +382,16 @@ const forms = {
     await setDoc(doc(db, "coupons", code), { code, off: +f.off.value, minOrder: +f.minOrder.value, expires: f.expires.value || "", active: true });
   },
   async cfg(f) {
-    await setDoc(doc(db, "settings", "config"), { ratePerKm: +f.ratePerKm.value, minCharge: +f.minCharge.value, maxKm: +f.maxKm.value, autoCancelMin: +f.autoCancelMin.value, minOrder: +f.minOrder.value, freeAbove: +f.freeAbove.value, upiId: f.upiId.value.trim(), payeeName: f.payeeName.value.trim(), emailService: f.emailService.value.trim(), emailTemplate: f.emailTemplate.value.trim(), emailKey: f.emailKey.value.trim(), monthlyFee: +f.monthlyFee.value, yearlyFee: +f.yearlyFee.value }, { merge: true });
+    await setDoc(doc(db, "settings", "config"), { ratePerKm: +f.ratePerKm.value, minCharge: +f.minCharge.value, maxKm: +f.maxKm.value, autoCancelMin: +f.autoCancelMin.value, minOrder: +f.minOrder.value, freeAbove: +f.freeAbove.value, upiId: f.upiId.value.trim(), payeeName: f.payeeName.value.trim(), emailService: "", emailTemplate: "", emailKey: "", monthlyFee: +f.monthlyFee.value, yearlyFee: +f.yearlyFee.value }, { merge: true });
+    await setDoc(doc(db, "settings", "email"), { service: f.emailService.value.trim(), template: f.emailTemplate.value.trim(), key: f.emailKey.value.trim() });
   },
   async area(f) { await addDoc(collection(db, "areas"), { name: f.name.value.trim(), active: true }); },
   async addBoy(f) {
     if (!/^[6-9]\d{9}$/.test(f.phone.value.trim())) throw { message: "Enter a valid 10-digit mobile number" };
     if (!/^\d{12}$/.test(f.aadhaarNo.value.trim())) throw { message: "Aadhaar number must be 12 digits" };
+    const pd = parseDob(f.dob.value);
+    if (!pd.ok) throw { message: pd.msg };
+    if (pd.age < 18) throw { message: "A delivery partner must be 18 or older" };
     const imgs = {};
     for (const k of ["selfPhoto", "licensePhoto", "aadhaarPhoto"]) {
       if (!f[k].files[0]) throw { message: "All three photos are required" };
@@ -391,9 +402,9 @@ const forms = {
       const c = await createUserWithEmailAndPassword(getAuth(app2), f.email.value.trim(), f.password.value);
       await setDoc(doc(db, "users", c.user.uid), {
         name: f.name.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(),
-        role: "delivery", status: "active", salary: +f.salary.value, upiId: f.upiId.value.trim(), createdAt: serverTimestamp()
+        role: "delivery", status: "active", dob: pd.date, salary: +f.salary.value, upiId: f.upiId.value.trim(), createdAt: serverTimestamp()
       });
-      await setDoc(doc(db, "kyc", c.user.uid), { licenseNo: f.licenseNo.value.trim(), aadhaarNo: f.aadhaarNo.value.trim(), ...imgs, createdAt: serverTimestamp() });
+      await setDoc(doc(db, "kyc", c.user.uid), { licenseNo: f.licenseNo.value.trim(), aadhaarNo: "XXXXXXXX" + f.aadhaarNo.value.trim().slice(-4), ...imgs, createdAt: serverTimestamp() });
     } finally { await deleteApp(app2); }
   }
 };
