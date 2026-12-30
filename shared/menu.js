@@ -1,4 +1,5 @@
 import { auth, db } from "./firebase.js";
+import { parseDob, emailAgeCheck } from "./age.js";
 import { signOut, sendPasswordResetEmail, deleteUser, EmailAuthProvider, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, updateDoc, collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -161,6 +162,33 @@ export function initMenu({ role, uid, onOrders }) {
       location.href = "login.html";
     } catch (e) { alert(["auth/wrong-password", "auth/invalid-credential"].includes(e.code) ? "Incorrect password" : "Could not delete: " + (e.code || e.message)); }
   }
+  async function ageGate() {
+    let d;
+    try { d = (await getDoc(doc(db, "users", uid))).data(); } catch (e) { return; }
+    if (!d || d.dob || d.deleted) return;
+    const ov = document.createElement("div");
+    ov.style.cssText = "position:fixed;inset:0;z-index:120;background:#000b;display:grid;place-items:center;padding:16px;font-family:system-ui,sans-serif";
+    ov.innerHTML = `<div style="background:#fff;border-radius:18px;padding:20px;max-width:380px;width:100%;color:#14201a"><b style="font-size:18px">Confirm your age</b><p style="font-size:14px;margin:8px 0 12px;color:#5d6a63;line-height:1.5">To keep using FlashCart we need your exact date of birth. FlashCart is only for people aged 18 and above.</p><input id="agdob" type="date" style="width:100%;font:inherit;font-size:16px;padding:12px;border:1.5px solid #dde3de;border-radius:12px"><p id="agm" style="font-size:13px;font-weight:600;margin:8px 0;color:#c62828"></p><button id="agb" style="width:100%;border:0;border-radius:14px;padding:14px;font:700 15px system-ui,sans-serif;background:${accent};color:#fff;cursor:pointer">Confirm</button></div>`;
+    document.body.append(ov);
+    const msg = ov.querySelector("#agm");
+    ov.querySelector("#agb").onclick = async () => {
+      const p = parseDob(ov.querySelector("#agdob").value);
+      if (!p.ok) { msg.textContent = p.msg; return; }
+      if (p.age < 18) {
+        try { await updateDoc(doc(db, "users", uid), { minor: true, name: "Removed (under 18)", phone: "", address: "", addresses: [] }); } catch (e) {}
+        try { await deleteUser(auth.currentUser); } catch (e) {}
+        try { await signOut(auth); } catch (e) {}
+        alert("FlashCart is only for people aged 18 and above. Your account has been closed.");
+        location.href = "login.html"; return;
+      }
+      const h = emailAgeCheck(auth.currentUser.email, p.y);
+      if (h.block) { msg.textContent = h.block; return; }
+      if (h.ask && window.confirm(h.ask)) { msg.textContent = "Your email suggests you are under 18. Please contact support."; return; }
+      try { await updateDoc(doc(db, "users", uid), { dob: p.date }); ov.remove(); }
+      catch (e) { msg.textContent = "Could not save. Please try again."; }
+    };
+  }
+  ageGate();
   dr.querySelectorAll("[data-m]").forEach((b) => (b.onclick = async () => {
     const m = b.dataset.m; close();
     if (m === "p") profile();
