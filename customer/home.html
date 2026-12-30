@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://unpkg.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://api.emailjs.com https://www.gstatic.com; frame-src https://*.firebaseapp.com https://apis.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex,nofollow">
+
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c831f">
 <title>FlashCart</title>
@@ -227,7 +231,7 @@ const views = {
     return `<h2>My orders</h2>` + l.map((o) => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag ${esc(o.status)}">${esc(LABEL[o.status] || o.status)}</span></div>
       <p>#${esc(o.id.slice(0, 6).toUpperCase())} &bull; ${esc(toDate(o.createdAt)?.toLocaleDateString("en-IN"))}</p>
       <p>${(o.items || []).map((i) => esc(i.name) + " &times;" + esc(i.qty)).join(", ")}</p>
-      <p><b>Kul: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p>${o.status === "delivered" ? `<div style="margin-top:8px"><a class="add" style="display:inline-block;text-decoration:none" href="../bill.html?id=${o.id}" target="_blank">View bill</a> <button class="add" data-act="reorder" data-id="${o.id}">Order again</button></div>` : ""}${otps[o.id] ? `<p style="background:#fff7e0;border-radius:10px;padding:8px 10px;margin-top:8px"><b>Delivery OTP: ${esc(otps[o.id])}</b><br>Tell this code to the delivery boy only when you receive the items.</p>` : ""}${o.status === "delivered" ? (rv.has(o.id) ? `<p>&#11088; You have rated this order</p>` : `<div style="margin-top:8px"><button class="add" data-act="rate" data-id="${o.id}">&#11088; Rating do</button></div>`) : ""}${o.payment === "upi" ? payBox(o) : ""}${["accepted", "ready", "picked"].includes(o.status) ? `<div style="margin-top:8px"><button class="add" data-act="track" data-id="${o.id}">&#128506; Track live</button></div>` : ""}${canC(o) ? `<div class="row" style="margin-top:8px"><button class="add" style="color:#c62828;border-color:#c62828" data-act="cancel" data-id="${o.id}">Cancel order</button><p>(until the shop accepts)</p></div>` : o.status === "placed" ? `<p>Already paid online, contact customer care to cancel</p>` : ""}</div>`).join("");
+      <p><b>Total: &#8377;${esc(o.total)}</b> (delivery &#8377;${esc(o.deliveryCharge)})</p>${o.status === "delivered" ? `<div style="margin-top:8px"><a class="add" style="display:inline-block;text-decoration:none" href="../bill.html?id=${o.id}" target="_blank" rel="noopener">View bill</a> <button class="add" data-act="reorder" data-id="${o.id}">Order again</button></div>` : ""}${otps[o.id] ? `<p style="background:#fff7e0;border-radius:10px;padding:8px 10px;margin-top:8px"><b>Delivery OTP: ${esc(otps[o.id])}</b><br>Tell this code to the delivery boy only when you receive the items.</p>` : ""}${o.status === "delivered" ? (rv.has(o.id) ? `<p>&#11088; You have rated this order</p>` : `<div style="margin-top:8px"><button class="add" data-act="rate" data-id="${o.id}">&#11088; Rating do</button></div>`) : ""}${o.payment === "upi" ? payBox(o) : ""}${["accepted", "ready", "picked"].includes(o.status) ? `<div style="margin-top:8px"><button class="add" data-act="track" data-id="${o.id}">&#128506; Track live</button></div>` : ""}${canC(o) ? `<div class="row" style="margin-top:8px"><button class="add" style="color:#c62828;border-color:#c62828" data-act="cancel" data-id="${o.id}">Cancel order</button><p>(until the shop accepts)</p></div>` : o.status === "placed" ? `<p>Already paid online, contact customer care to cancel</p>` : ""}</div>`).join("");
   }
 };
 
@@ -265,7 +269,7 @@ const payBox = (o) => {
   if (o.payStatus === "paid") return `<p><b style="color:#0c831f">&#10003; Online payment received</b></p>`;
   if (o.payStatus === "claimed") return `<p>Payment is being verified (UTR ${esc(o.utr)})</p>`;
   if (o.payStatus === "failed") return `<p style="color:#c62828"><b>Payment not received.</b> Please contact customer care.</p>`;
-  const link = `upi://pay?pa=${encodeURIComponent(cfg.upiId)}&pn=${encodeURIComponent(cfg.payeeName || "FlashCart")}&am=${o.total}&cu=INR&tn=${encodeURIComponent("FlashCart " + o.id.slice(0, 6).toUpperCase())}`;
+  const link = `upi://pay?pa=${encodeURIComponent(cfg.upiId)}&pn=${encodeURIComponent(cfg.payeeName || "FlashCart")}&am=${Number(o.total)}&cu=INR&tn=${encodeURIComponent("FlashCart " + o.id.slice(0, 6).toUpperCase())}`;
   return `<div style="background:#f0fbf2;border-radius:12px;padding:10px;margin-top:8px"><b>Pay online: &#8377;${esc(o.total)}</b><div style="margin:8px 0"><a class="add" style="display:inline-block;text-decoration:none" href="${link}">Open UPI app</a></div><p>After paying, enter the UTR / Transaction ID (12 digits):</p><div class="row" style="margin-top:6px"><input id="utr-${o.id}" inputmode="numeric" maxlength="12" placeholder="UTR number"><button class="add" data-act="claim" data-id="${o.id}">Submit</button></div></div>`;
 };
 const actions = {
@@ -378,7 +382,7 @@ document.addEventListener("submit", async (e) => {
     if (f.saveAd && f.saveAd.checked && (me.addresses || []).length < 5 && f.address.value.trim()) {
       try { const ad = [...(me.addresses || []), { label: (f.adLabel.value || "Address").trim().slice(0, 20), text: f.address.value.trim(), lat: pick.lat, lng: pick.lng }]; await updateDoc(doc(db, "users", uid), { addresses: ad }); me.addresses = ad; } catch (e) {}
     }
-    try { await setDoc(doc(db, "otps", ref.id), { code: String(1000 + Math.floor(Math.random() * 9000)), customerId: uid }); } catch (e) {}
+    try { await setDoc(doc(db, "otps", ref.id), { code: String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)), customerId: uid }); } catch (e) {}
     tab = "orders"; toast("Order placed!"); render();
   } catch (err) { toast("Error: " + (err.code || err.message)); btn.disabled = false; }
 });
