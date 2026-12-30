@@ -1,8 +1,9 @@
 import { auth, db } from "./firebase.js";
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, sendEmailVerification } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 import { compressImage } from "./img.js";
+import { parseDob, emailAgeCheck } from "./age.js";
 const form = document.getElementById("authForm");
 const msgBox = document.getElementById("msg");
 const btn = document.getElementById("submitBtn");
@@ -26,7 +27,7 @@ const ERRORS = {
   "auth/user-not-found": "No account found with this email.",
   "auth/wrong-password": "Incorrect password.",
   "auth/email-already-in-use": "This email is already registered. Please log in.",
-  "auth/weak-password": "Password must be at least 6 characters.",
+  "auth/weak-password": "Password must be at least 8 characters.",
   "auth/invalid-email": "Enter a valid email address.",
   "auth/too-many-requests": "Too many attempts. Please try again later.",
   "auth/network-request-failed": "Check your internet and try again.",
@@ -37,8 +38,9 @@ function show(text, type) {
   msgBox.textContent = text;
   msgBox.className = "msg show " + type;
 }
+let locked = false, fails = 0;
 function busy(on) {
-  btn.disabled = on;
+  btn.disabled = on || locked;
 }
 function val(id) {
   const el = document.getElementById(id);
@@ -66,6 +68,10 @@ async function login(email, password) {
     await signOut(auth);
     throw { custom: "Your account is awaiting Admin approval." };
   }
+  if (data.minor) {
+    await signOut(auth);
+    throw { custom: "FlashCart is only for people aged 18 and above. This account is closed." };
+  }
   if (data.status === "rejected" || data.status === "blocked") {
     await signOut(auth);
     throw { custom: "This account is disabled. Contact the Admin." };
@@ -76,9 +82,11 @@ async function login(email, password) {
 async function signup(email, password) {
   const cred = await createUserWithEmailAndPassword(auth, email, password);
   const uid = cred.user.uid;
+  sendEmailVerification(cred.user).catch(() => {});
   const status = role === "seller" ? "pending" : "active";
   await setDoc(doc(db, "users", uid), {
     name: val("name"), phone: val("phone"), email, role, status,
+    dob: parseDob(val("dob")).date, consentAt: serverTimestamp(), consentVersion: "2026-12",
     createdAt: serverTimestamp()
   });
   if (role === "seller") {
@@ -111,9 +119,16 @@ form.addEventListener("submit", async (e) => {
   const password = document.getElementById("password").value;
 
   if (mode === "signup") {
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) return show("Password must be at least 8 characters with letters and numbers.", "err");
     if (!/^[6-9]\d{9}$/.test(val("phone"))) return show("Enter a valid 10-digit mobile number.", "err");
     const confirm = document.getElementById("confirm");
     if (confirm && confirm.value !== password) return show("Both passwords must match.", "err");
+    const pd = parseDob(val("dob"));
+    if (!pd.ok) return show(pd.msg, "err");
+    if (pd.age < 18) return show("FlashCart is only for people aged 18 and above. We cannot create your account.", "err");
+    const hint = emailAgeCheck(email, pd.y);
+    if (hint.block) return show(hint.block, "err");
+    if (hint.ask && window.confirm(hint.ask)) return show("Your email suggests you are under 18. FlashCart is only for people aged 18 and above.", "err");
   }
 
   busy(true);
@@ -122,6 +137,10 @@ form.addEventListener("submit", async (e) => {
     else await signup(email, password);
   } catch (err) {
     show(err.custom || ERRORS[err.code] || "Something went wrong. Please try again.", "err");
+    if (mode === "login" && ++fails >= 5) {
+      locked = true; show("Too many attempts. Try again in 30 seconds.", "err");
+      setTimeout(() => { locked = false; fails = 0; btn.disabled = false; }, 30000);
+    }
   } finally {
     busy(false);
   }
