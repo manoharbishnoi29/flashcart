@@ -10,7 +10,7 @@ onAuthStateChanged(auth, async (u) => {
   if (!u) return;
   try {
     const d = (await getDoc(doc(db, "users", u.uid))).data();
-    if (!d || !HOME[d.role] || ["blocked", "pending", "rejected"].includes(d.status)) return;
+    if (!d || !HOME[d.role] || ["blocked", "pending", "rejected"].includes(d.status) || d.minor) return;
     if (here && here !== d.role) return; // another panel's login page: let it show
     location.replace(new URL("../" + HOME[d.role], import.meta.url).href);
   } catch (e) {}
