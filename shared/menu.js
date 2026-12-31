@@ -1,5 +1,5 @@
 import { auth, db } from "./firebase.js";
-import { parseDob, emailAgeCheck } from "./age.js";
+import { parseDob } from "./age.js";
 import { signOut, sendPasswordResetEmail, deleteUser, EmailAuthProvider, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, updateDoc, collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -181,9 +181,6 @@ export function initMenu({ role, uid, onOrders }) {
         alert("FlashCart is only for people aged 18 and above. Your account has been closed.");
         location.href = "login.html"; return;
       }
-      const h = emailAgeCheck(auth.currentUser.email, p.y);
-      if (h.block) { msg.textContent = h.block; return; }
-      if (h.ask && window.confirm(h.ask)) { msg.textContent = "Your email suggests you are under 18. Please contact support."; return; }
       try { await updateDoc(doc(db, "users", uid), { dob: p.date }); ov.remove(); }
       catch (e) { msg.textContent = "Could not save. Please try again."; }
     };
