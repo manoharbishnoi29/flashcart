@@ -3,7 +3,7 @@ import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, se
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 import { compressImage } from "./img.js";
-import { parseDob, emailAgeCheck } from "./age.js";
+import { parseDob } from "./age.js";
 const form = document.getElementById("authForm");
 const msgBox = document.getElementById("msg");
 const btn = document.getElementById("submitBtn");
@@ -126,9 +126,6 @@ form.addEventListener("submit", async (e) => {
     const pd = parseDob(val("dob"));
     if (!pd.ok) return show(pd.msg, "err");
     if (pd.age < 18) return show("FlashCart is only for people aged 18 and above. We cannot create your account.", "err");
-    const hint = emailAgeCheck(email, pd.y);
-    if (hint.block) return show(hint.block, "err");
-    if (hint.ask && window.confirm(hint.ask)) return show("Your email suggests you are under 18. FlashCart is only for people aged 18 and above.", "err");
   }
 
   busy(true);
