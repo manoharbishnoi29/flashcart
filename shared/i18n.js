@@ -1,6 +1,19 @@
 // FlashCart language system: English (default), Hindi, Gujarati, Marwadi
 // Rows: English text | Hindi | Gujarati | Marwadi (Marwadi blank = Hindi is used)
 const RAW = `
+Scroll to explore|एक्सप्लोर करने के लिए स्क्रॉल करो|એક્સપ્લોર કરવા સ્ક્રોલ કરો
+Get started|शुरू करो|શરૂ કરો
+Every order is built in layers.|हर ऑर्डर परतों में बनता है।|દરેક ઓર્ડર સ્તરોમાં બને છે.
+Four panels. One flash.|चार पैनल। एक फ्लैश।|ચાર પેનલ. એક ફ્લેશ.
+Pick yours.|अपना चुनो।|તમારું પસંદ કરો.
+Order in minutes|मिनटों में ऑर्डर|મિનિટોમાં ઓર્ડર
+Run your shop|अपनी दुकान चलाओ|તમારી દુકાન ચલાવો
+Deliver on time|समय पर डिलीवर करो|સમયસર ડિલિવર કરો
+Control everything|सब कुछ कंट्रोल करो|બધું કંટ્રોલ કરો
+At least 8 characters, letters + numbers|कम से कम 8 अक्षर, अक्षर + अंक|ઓછામાં ઓછા 8 અક્ષર, અક્ષર + અંક
+Password must be at least 8 characters with letters and numbers.|पासवर्ड कम से कम 8 अक्षर का हो, अक्षर और अंक दोनों के साथ।|પાસવર્ડ ઓછામાં ઓછા 8 અક્ષરનો, અક્ષર અને અંક સાથે હોવો જોઈએ.
+Too many attempts. Try again in 30 seconds.|बहुत ज़्यादा कोशिशें। 30 सेकंड बाद फिर कोशिश करो।|ઘણા પ્રયત્નો. 30 સેકન્ડ પછી ફરી પ્રયત્ન કરો.
+Password must be at least 8 characters.|पासवर्ड कम से कम 8 अक्षर का रखो।|પાસવર્ડ ઓછામાં ઓછા 8 અક્ષરનો રાખો.
 Price (₹)|कीमत (₹)|કિંમત (₹)
 Your products|आपके प्रोडक्ट|તમારા પ્રોડક્ટ
 Shop location:|दुकान की लोकेशन:|દુકાનનું લોકેશન:
@@ -239,7 +252,7 @@ Shop timing|दुकान का समय|દુકાનનો સમય
 Customer rating|ग्राहक रेटिंग|ગ્રાહક રેટિંગ
 Wrong OTP, try again|OTP गलत है, दोबारा कोशिश करो|OTP ખોટો છે, ફરી પ્રયત્ન કરો
 OTP is required|OTP ज़रूरी है|OTP જરૂરી છે
-Ask the customer for the 4-digit OTP and enter it|ग्राहक से 4 अंकों का OTP पूछो और लिखो|ગ્રાહક પાસેથી 4 અંકનો OTP પૂછીને લખો
+Ask the customer for the 6-digit OTP and enter it|ग्राहक से 4 अंकों का OTP पूछो और लिखो|ગ્રાહક પાસેથી 4 અંકનો OTP પૂછીને લખો
 Apply|लगाओ|લાગુ કરો
 Coupon code (optional)|कूपन कोड (वैकल्पिक)|કૂપન કોડ (વૈકલ્પિક)
 Tip for delivery boy (cash, optional)|डिलीवरी बॉय को टिप (कैश में, वैकल्पिक)|ડિલિવરી બૉયને ટિપ (કૅશમાં, વૈકલ્પિક)
