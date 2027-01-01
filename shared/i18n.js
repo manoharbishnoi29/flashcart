@@ -1,6 +1,22 @@
 // FlashCart language system: English (default), Hindi, Gujarati, Marwadi
 // Rows: English text | Hindi | Gujarati | Marwadi (Marwadi blank = Hindi is used)
 const RAW = `
+Your city, delivered.|आपका शहर, आपके दरवाज़े पर।|તમારું શહેર, તમારા દરવાજે.
+Your shop, online.|आपकी दुकान, ऑनलाइन।|તમારી દુકાન, ઓનલાઇન.
+Every mile counts.|हर किलोमीटर मायने रखता है।|દરેક કિલોમીટર મહત્વનો છે.
+Everything, one view.|सब कुछ, एक नज़र में।|બધું, એક નજરમાં.
+Order|ऑर्डर|ઓર્ડર
+Track|ट्रैक|ટ્રૅક
+Payout|पेआउट|પેઆઉટ
+Pickup|पिकअप|પિકઅપ
+Route|रूट|રૂટ
+Deliver|डिलीवर|ડિલિવર
+Shops|दुकानें|દુકાનો
+Riders|राइडर|રાઇડર
+Reports|रिपोर्ट|રિપોર્ટ
+Sell|बेचो|વેચો
+Ride|सवारी|સવારી
+Control|कंट्रोल|કંટ્રોલ
 Scroll to explore|एक्सप्लोर करने के लिए स्क्रॉल करो|એક્સપ્લોર કરવા સ્ક્રોલ કરો
 Get started|शुरू करो|શરૂ કરો
 Every order is built in layers.|हर ऑर्डर परतों में बनता है।|દરેક ઓર્ડર સ્તરોમાં બને છે.
