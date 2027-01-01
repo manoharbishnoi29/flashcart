@@ -1,5 +1,7 @@
 (function () {
+  if (window.top !== window.self) { document.documentElement.style.display = "none"; try { window.top.location = window.location; } catch (e) {} return; }
   var me = document.currentScript.src;
+  try { var cs = document.createElement("script"); cs.src = me.replace(/splash\.js.*$/, "cine.js"); cs.defer = true; document.head.appendChild(cs); } catch (e) {}
   if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register(me.replace(/shared\/splash\.js.*$/, "sw.js")).catch(function () {}); } catch (e) {} }
   try {
     if (sessionStorage.getItem("fc_splash")) return;
